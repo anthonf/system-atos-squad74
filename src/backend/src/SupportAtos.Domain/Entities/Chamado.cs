@@ -150,7 +150,7 @@ public class Chamado
         return interacao;
     }
 
-    public void MudarStatus(StatusChamado novoStatus, DateTime agora)
+    public void MudarStatus(StatusChamado novoStatus, DateTime agora, int? executorId = null)
     {
         if (Status == novoStatus)
         {
@@ -172,10 +172,12 @@ public class Chamado
                 $"Transição de status inválida de '{Status}' para '{novoStatus}': {Status} não permite {novoStatus}.");
         }
 
+        var log = LogAuditoria.RegistrarTransicaoStatus(this, executorId, Status, novoStatus, agora);
         Status = novoStatus;
         FechadoEm = novoStatus == StatusChamado.Fechado ? agora : null;
         AguardandoDesde = novoStatus == StatusChamado.AguardandoCliente ? agora : null;
         AtualizadoEm = agora;
+        LogsAuditoria.Add(log);
     }
 
     public void AtribuirAgente(int? agenteId, DateTime agora)

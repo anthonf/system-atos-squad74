@@ -27,6 +27,7 @@ public class ChamadoRepository : IChamadoRepository
             .Include(c => c.Usuario)
             .Include(c => c.GrupoEmpresa)
             .Include(c => c.Agente)
+            .Include(c => c.LogsAuditoria.OrderBy(l => l.Data).ThenBy(l => l.Id))
             .Include(c => c.Interacoes)
                 .ThenInclude(i => i.Anexos)
             .Include(c => c.Interacoes)

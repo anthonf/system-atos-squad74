@@ -48,7 +48,7 @@ public class MudarStatusChamadoUseCase
             }
         }
 
-        chamado.MudarStatus(input.NovoStatus, DateTime.UtcNow);
+        chamado.MudarStatus(input.NovoStatus, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         var evento = chamado.Status switch

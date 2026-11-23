@@ -62,7 +62,7 @@ public class ResponderChamadoUseCase
         // Primeira resposta da equipe tira o chamado do Aberto automaticamente.
         if (chamado.Status == StatusChamado.Aberto && usuarioAtual.Papel != PapelUsuario.Cliente)
         {
-            chamado.MudarStatus(StatusChamado.EmAndamento, agora);
+            chamado.MudarStatus(StatusChamado.EmAndamento, agora, usuarioAtual.UsuarioIdInterno);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
