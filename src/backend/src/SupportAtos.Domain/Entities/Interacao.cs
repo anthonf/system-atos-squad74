@@ -20,6 +20,9 @@ public class Interacao
 
     public DateTime CriadoEm { get; private set; }
 
+    // Null e reservado a legados materializados pelo EF. Novas interacoes exigem classificacao.
+    public bool? RespostaPublicaEquipeSla { get; private set; }
+
     public ICollection<Anexo> Anexos { get; private set; } = new List<Anexo>();
 
     protected Interacao()
@@ -35,7 +38,7 @@ public class Interacao
         CriadoEm = criadoEm;
     }
 
-    public static Interacao Criar(Chamado chamado, int usuarioId, TipoInteracao tipo, string mensagem, DateTime criadoEm)
+    public static Interacao Criar(Chamado chamado, int usuarioId, TipoInteracao tipo, string mensagem, DateTime criadoEm, bool respostaPublicaEquipeSla)
     {
         if (chamado is null)
         {
@@ -52,7 +55,13 @@ public class Interacao
             throw new Exceptions.DomainException("A mensagem da interação é obrigatória.");
         }
 
-        return new Interacao(usuarioId, chamado.Id, tipo, mensagem.Trim(), criadoEm);
+        if (respostaPublicaEquipeSla == true && tipo != TipoInteracao.Publica)
+            throw new Exceptions.DomainException("Somente interacao publica pode ser resposta de SLA.");
+
+        return new Interacao(usuarioId, chamado.Id, tipo, mensagem.Trim(), criadoEm)
+        {
+            RespostaPublicaEquipeSla = respostaPublicaEquipeSla
+        };
     }
 
     public Anexo AdicionarAnexo(string nomeArquivo, string url, int tamanhoBytes)

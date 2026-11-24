@@ -10,7 +10,8 @@ public static class DtoMapper
         Chamado chamado,
         string? usuarioNome = null,
         string? grupoEmpresaNome = null,
-        string? agenteNome = null) => new(
+        string? agenteNome = null,
+        ApuracaoSlaDto? apuracaoSla = null) => new(
         chamado.Id,
         chamado.CodigoPublico,
         chamado.UsuarioId,
@@ -30,7 +31,7 @@ public static class DtoMapper
         chamado.FechadoEm,
         usuarioNome ?? chamado.Usuario?.Nome,
         grupoEmpresaNome ?? chamado.GrupoEmpresa?.Nome,
-        agenteNome ?? chamado.Agente?.Nome);
+        agenteNome ?? chamado.Agente?.Nome) { ApuracaoSla = apuracaoSla };
 
     public static AnexoDto ToDto(Anexo anexo) => new(
         anexo.Id,

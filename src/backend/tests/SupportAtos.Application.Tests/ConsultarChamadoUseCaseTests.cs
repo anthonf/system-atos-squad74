@@ -27,8 +27,8 @@ public class ConsultarChamadoUseCaseTests
         var agente = Usuario.Criar("Diego Ramos", "diego@atos.com", 1, PapelUsuario.Agente);
         agente.SetIdForTest(2);
 
-        var publica = chamado.AdicionarInteracao(1, TipoInteracao.Publica, "Mensagem do cliente", DateTime.UtcNow);
-        var nota = chamado.AdicionarInteracao(2, TipoInteracao.NotaInterna, "Nota da equipe", DateTime.UtcNow.AddMinutes(1));
+        var publica = chamado.AdicionarInteracao(1, TipoInteracao.Publica, "Mensagem do cliente", DateTime.UtcNow, respostaPublicaEquipeSla: false);
+        var nota = chamado.AdicionarInteracao(2, TipoInteracao.NotaInterna, "Nota da equipe", DateTime.UtcNow.AddMinutes(1), respostaPublicaEquipeSla: false);
         publica.SetForTest(nameof(Interacao.Usuario), cliente);
         nota.SetForTest(nameof(Interacao.Usuario), agente);
         chamado.SetForTest(nameof(Chamado.Usuario), cliente);

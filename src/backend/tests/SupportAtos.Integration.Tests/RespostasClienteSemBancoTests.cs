@@ -36,6 +36,8 @@ public class RespostasClienteSemBancoTests
             }
             return method.Name switch
             {
+                "ObterEvidenciasSlaAsync" => Task.FromResult<IReadOnlyDictionary<int, EvidenciasSla>>(
+                    new Dictionary<int, EvidenciasSla> { [Chamado.Id] = EvidenciasSla.DeChamado(Chamado) }),
                 "GetByCodigoPublicoComHistoricoAsync" or "GetByCodigoPublicoAsync" => Task.FromResult<Chamado?>(Chamado),
                 _ => throw new InvalidOperationException("Consulta inesperada: " + method.Name)
             };
@@ -136,7 +138,7 @@ public class RespostasClienteSemBancoTests
         if (esperado == HttpStatusCode.Created)
         {
             Assert.Equal("Resposta do cliente", Assert.Single(chamado.Interacoes).Mensagem);
-            chamado.AdicionarInteracao(2, TipoInteracao.NotaInterna, "Nota sigilosa", DateTime.UtcNow);
+            chamado.AdicionarInteracao(2, TipoInteracao.NotaInterna, "Nota sigilosa", DateTime.UtcNow, respostaPublicaEquipeSla: false);
             using var consulta = await client.GetAsync("/api/chamados/SA-1");
             Assert.Equal(HttpStatusCode.OK, consulta.StatusCode);
             var detalhe = await consulta.Content.ReadFromJsonAsync<JsonElement>();

@@ -59,7 +59,7 @@ import { DATE_FORMAT } from '../../dates';
 import { MONO } from '../../tokens';
 import type { StatusKey, Ticket } from '../../types';
 import FormTextField from '../form/FormTextField';
-import { Eyebrow, isAtRisk, PriorityLabel, StatTile, StatusChip, visuallyHidden } from '../ui';
+import { Eyebrow, hasSlaViolation, isAtRisk, PriorityLabel, SlaStateBadge, StatTile, StatusChip, visuallyHidden } from '../ui';
 
 function CustomerInsights({ tickets }: { tickets: Ticket[] }) {
   const { atos, t, groups, total, updates } = useCustomerInsights({ tickets });
@@ -323,7 +323,12 @@ export default function TicketList(props: TicketListProps) {
                     {!isClient && <TableCell sx={{ display: { xs: 'none', md: 'table-cell' }, color: 'text.secondary' }}>{tk.empresa}</TableCell>}
                     <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}><PriorityLabel level={tk.prioridade} /></TableCell>
                     <TableCell sx={{ display: { xs: 'none', md: 'table-cell' }, color: 'text.secondary' }}>{tk.agente || t('tickets.table.noAgent')}</TableCell>
-                    <TableCell><StatusChip status={tk.status} /></TableCell>
+                    <TableCell>
+                      <Stack spacing={0.5} alignItems="flex-start">
+                        <StatusChip status={tk.status} />
+                        {hasSlaViolation(tk) && <SlaStateBadge estado="Violado" />}
+                      </Stack>
+                    </TableCell>
                     <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}><ChevronRight fontSize="small" aria-hidden sx={{ color: 'text.disabled' }} /></TableCell>
                   </TableRow>
                 ))}

@@ -21,4 +21,7 @@ public interface IChamadoRepository
         CancellationToken cancellationToken = default);
 
     Task<int> ContarAbertosPorAgenteAsync(int agenteId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<int, EvidenciasSla>> ObterEvidenciasSlaAsync(
+        IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default);
 }

@@ -22,4 +22,7 @@ public record ChamadoDto(
     DateTime? FechadoEm,
     string? UsuarioNome = null,
     string? GrupoEmpresaNome = null,
-    string? AgenteNome = null);
+    string? AgenteNome = null)
+{
+    public ApuracaoSlaDto? ApuracaoSla { get; init; }
+}

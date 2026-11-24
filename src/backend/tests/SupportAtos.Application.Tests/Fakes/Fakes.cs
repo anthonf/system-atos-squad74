@@ -146,6 +146,11 @@ public class FakeSlaCategoriaRepository : ISlaCategoriaRepository
 
 public class FakeChamadoRepository : IChamadoRepository
 {
+    public Task<IReadOnlyDictionary<int, DTOs.EvidenciasSla>> ObterEvidenciasSlaAsync(
+        IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<int, DTOs.EvidenciasSla>>(_chamados.Where(c => chamadoIds.Contains(c.Id))
+            .ToDictionary(c => c.Id, DTOs.EvidenciasSla.DeChamado));
+
     private readonly List<Chamado> _chamados = new();
 
     public IReadOnlyList<Chamado> Chamados => _chamados;

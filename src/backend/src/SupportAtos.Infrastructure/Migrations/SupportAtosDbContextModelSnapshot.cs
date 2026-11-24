@@ -132,6 +132,12 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("grupo_empresa_id");
 
+                    b.Property<bool>("HistoricoSlaCompleto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("historico_sla_completo");
+
                     b.Property<string>("Prioridade")
                         .IsRequired()
                         .HasColumnType("varchar(20)")
@@ -254,6 +260,10 @@ namespace SupportAtos.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("mensagem");
+
+                    b.Property<bool?>("RespostaPublicaEquipeSla")
+                        .HasColumnType("boolean")
+                        .HasColumnName("resposta_publica_equipe_sla");
 
                     b.Property<string>("Tipo")
                         .IsRequired()

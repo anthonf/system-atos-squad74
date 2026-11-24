@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -39,6 +40,7 @@ public class ConsultarChamadoUseCase
             .Select(i => DtoMapper.ToDto(i))
             .ToList();
 
-        return new ChamadoDetalheDto(DtoMapper.ToDto(chamado), interacoes);
+        return new ChamadoDetalheDto(DtoMapper.ToDto(chamado,
+            apuracaoSla: CalculadorSla.Calcular(chamado, DateTime.UtcNow)), interacoes);
     }
 }

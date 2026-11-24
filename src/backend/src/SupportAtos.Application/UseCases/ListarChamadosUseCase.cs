@@ -2,6 +2,7 @@ using SupportAtos.Application.Abstractions;
 using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -27,6 +28,9 @@ public class ListarChamadosUseCase
             : filtro;
 
         var chamados = await _chamadoRepository.ListarFilaAsync(filtroEfetivo, cancellationToken);
-        return chamados.Select(c => DtoMapper.ToDto(c)).ToList();
+        var evidencias = await _chamadoRepository.ObterEvidenciasSlaAsync(chamados.Select(c => c.Id).ToArray(), cancellationToken);
+        var agora = DateTime.UtcNow;
+        return chamados.Select(c => DtoMapper.ToDto(c,
+            apuracaoSla: CalculadorSla.Calcular(c, evidencias[c.Id], agora))).ToList();
     }
 }

@@ -55,7 +55,7 @@ public class ChamadoDtoMappingTests
         var chamado = Chamado.Criar(
             "SA-1", 1, 1, SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4),
             "Portal", "Login", "Chamado de teste");
-        var interacao = chamado.AdicionarInteracao(2, TipoInteracao.Publica, "Resposta", DateTime.UtcNow);
+        var interacao = chamado.AdicionarInteracao(2, TipoInteracao.Publica, "Resposta", DateTime.UtcNow, respostaPublicaEquipeSla: true);
         var autor = Usuario.Criar("Diego Ramos", "diego@atos.com", 1, PapelUsuario.Supervisor);
         autor.SetIdForTest(2);
         interacao.SetForTest(nameof(Interacao.Usuario), autor);

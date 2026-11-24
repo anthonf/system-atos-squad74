@@ -49,6 +49,9 @@ public class Chamado
 
     public DateTime? FechadoEm { get; private set; }
 
+    // Somente criacoes posteriores a apuracao possuem cobertura desde a abertura.
+    public bool HistoricoSlaCompleto { get; private set; }
+
     public ICollection<Interacao> Interacoes { get; private set; } = new List<Interacao>();
 
     public ICollection<LogAuditoria> LogsAuditoria { get; private set; } = new List<LogAuditoria>();
@@ -79,6 +82,7 @@ public class Chamado
         Status = StatusChamado.Aberto;
         Prioridade = slaCategoria.Prioridade;
         CriadoEm = criadoEm;
+        HistoricoSlaCompleto = true;
         AtualizadoEm = criadoEm;
         SlaPrazo = criadoEm.AddMinutes(slaCategoria.TempoResolucao);
         SlaPrazoResposta = criadoEm.AddMinutes(slaCategoria.TempoResposta);
@@ -132,7 +136,7 @@ public class Chamado
         return new Chamado(codigoPublico, usuarioId, grupoEmpresaId, slaCategoria, produto.Trim(), categoria.Trim(), tituloFinal, descricaoFinal, DateTime.UtcNow);
     }
 
-    public Interacao AdicionarInteracao(int usuarioId, TipoInteracao tipo, string mensagem, DateTime criadoEm)
+    public Interacao AdicionarInteracao(int usuarioId, TipoInteracao tipo, string mensagem, DateTime criadoEm, bool respostaPublicaEquipeSla)
     {
         if (usuarioId <= 0)
         {
@@ -144,7 +148,7 @@ public class Chamado
             throw new Exceptions.DomainException("A mensagem da interação é obrigatória.");
         }
 
-        var interacao = Interacao.Criar(this, usuarioId, tipo, mensagem, criadoEm);
+        var interacao = Interacao.Criar(this, usuarioId, tipo, mensagem, criadoEm, respostaPublicaEquipeSla);
         Interacoes.Add(interacao);
         AtualizadoEm = criadoEm;
         return interacao;

@@ -57,7 +57,9 @@ public class ResponderChamadoUseCase
         }
 
         var agora = DateTime.UtcNow;
-        var interacao = chamado.AdicionarInteracao(usuarioAtual.UsuarioIdInterno, input.Tipo, input.Mensagem, agora);
+        var respostaEquipe = input.Tipo == TipoInteracao.Publica
+            && usuarioAtual.Papel is PapelUsuario.Agente or PapelUsuario.Supervisor or PapelUsuario.Admin;
+        var interacao = chamado.AdicionarInteracao(usuarioAtual.UsuarioIdInterno, input.Tipo, input.Mensagem, agora, respostaEquipe);
 
         // Primeira resposta da equipe tira o chamado do Aberto automaticamente.
         if (chamado.Status == StatusChamado.Aberto && usuarioAtual.Papel != PapelUsuario.Cliente)

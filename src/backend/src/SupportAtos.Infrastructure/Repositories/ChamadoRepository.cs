@@ -91,4 +91,22 @@ public class ChamadoRepository : IChamadoRepository
         => _context.Chamados.CountAsync(
             c => c.AgenteId == agenteId && (c.Status == StatusChamado.Aberto || c.Status == StatusChamado.EmAndamento),
             cancellationToken);
+
+    public async Task<IReadOnlyDictionary<int, EvidenciasSla>> ObterEvidenciasSlaAsync(
+        IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default)
+    {
+        if (chamadoIds.Count == 0) return new Dictionary<int, EvidenciasSla>();
+        var ids = chamadoIds.Distinct().ToArray();
+        var interacoes = await _context.Interacoes.AsNoTracking()
+            .Where(i => ids.Contains(i.ChamadoId) && i.Tipo == TipoInteracao.Publica)
+            .Select(i => new { i.ChamadoId, Evidencia = new InteracaoSla(i.Id, i.CriadoEm, i.RespostaPublicaEquipeSla) })
+            .ToListAsync(cancellationToken);
+        var transicoes = await _context.LogsAuditoria.AsNoTracking()
+            .Where(l => ids.Contains(l.ChamadoId) && l.Acao == "StatusAlterado" && l.CampoAlterado == "status")
+            .Select(l => new { l.ChamadoId, Evidencia = new TransicaoSla(l.Id, l.Data, l.ValorAnterior, l.ValorNovo) })
+            .ToListAsync(cancellationToken);
+        var porInteracao = interacoes.ToLookup(i => i.ChamadoId, i => i.Evidencia);
+        var porTransicao = transicoes.ToLookup(l => l.ChamadoId, l => l.Evidencia);
+        return ids.ToDictionary(id => id, id => new EvidenciasSla(porInteracao[id].ToArray(), porTransicao[id].ToArray()));
+    }
 }

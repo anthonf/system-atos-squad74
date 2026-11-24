@@ -66,7 +66,7 @@ public class CriarChamadoUseCase
             titulo,
             descricao);
         var interacao = chamado.AdicionarInteracao(
-            usuarioAtual.UsuarioIdInterno, TipoInteracao.Publica, mensagem, DateTime.UtcNow);
+            usuarioAtual.UsuarioIdInterno, TipoInteracao.Publica, mensagem, DateTime.UtcNow, respostaPublicaEquipeSla: false);
 
         if (anexos is not null)
         {
