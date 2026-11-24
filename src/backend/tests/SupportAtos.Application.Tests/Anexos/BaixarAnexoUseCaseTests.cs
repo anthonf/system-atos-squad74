@@ -28,7 +28,7 @@ public class BaixarAnexoUseCaseTests
         var sla = SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4);
         var chamado = Chamado.Criar("SA-000000002", 10, grupoChamado, sla, "Portal", "Login", "Título");
         chamado.SetIdForTest(100);
-        var interacao = chamado.AdicionarInteracao(10, tipoInteracao, "Mensagem", DateTime.UtcNow);
+        var interacao = chamado.AdicionarInteracao(10, tipoInteracao, "Mensagem", DateTime.UtcNow, respostaPublicaEquipeSla: false);
         interacao.SetIdForTest(200);
 
         var anexo = Anexo.Criar(interacao, "arquivo.png", "2026/01/chave", Conteudo.Length, "image/png", new string('a', 64), DateTime.UtcNow);
