@@ -435,13 +435,17 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("varchar(100)")
                         .HasColumnName("campo_alterado");
 
-                    b.Property<int>("ChamadoId")
+                    b.Property<int?>("ChamadoId")
                         .HasColumnType("integer")
                         .HasColumnName("chamado_id");
 
                     b.Property<DateTime>("Data")
                         .HasColumnType("timestamp")
                         .HasColumnName("criado_em");
+
+                    b.Property<int?>("SlaCategoriaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_config_id");
 
                     b.Property<int?>("UsuarioId")
                         .HasColumnType("integer")
@@ -460,6 +464,8 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasIndex("ChamadoId");
 
                     b.HasIndex("Data");
+
+                    b.HasIndex("SlaCategoriaId");
 
                     b.HasIndex("UsuarioId");
 
@@ -590,6 +596,13 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.Property<int>("TempoResposta")
                         .HasColumnType("integer")
                         .HasColumnName("tempo_resposta_min");
+
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("versao");
 
                     b.HasKey("Id");
 
@@ -828,8 +841,12 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasOne("SupportAtos.Domain.Entities.Chamado", "Chamado")
                         .WithMany("LogsAuditoria")
                         .HasForeignKey("ChamadoId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SupportAtos.Domain.Entities.SlaCategoria", "SlaCategoria")
+                        .WithMany()
+                        .HasForeignKey("SlaCategoriaId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SupportAtos.Domain.Entities.Usuario", "Usuario")
                         .WithMany("LogsAuditoria")
@@ -837,6 +854,8 @@ namespace SupportAtos.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Chamado");
+
+                    b.Navigation("SlaCategoria");
 
                     b.Navigation("Usuario");
                 });

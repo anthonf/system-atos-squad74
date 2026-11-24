@@ -6,6 +6,10 @@ public class SlaCategoria
 {
     public int Id { get; private set; }
 
+    public int Versao { get; private set; } = 1;
+
+    public void AvancarVersao() => Versao = checked(Versao + 1);
+
     public string Produto { get; private set; } = string.Empty;
 
     public string Categoria { get; private set; } = string.Empty;
@@ -62,6 +66,7 @@ public class SlaCategoria
 
     public void AlterarPrioridade(Prioridade prioridade)
     {
+        if (!Enum.IsDefined(prioridade)) throw new Exceptions.DomainException("Prioridade inválida.");
         Prioridade = prioridade;
     }
 
@@ -81,6 +86,8 @@ public class SlaCategoria
         {
             throw new Exceptions.DomainException("O tempo de resolução deve ser maior que zero.");
         }
+
+        if (tempoResolucao < tempoResposta) throw new Exceptions.DomainException("A resolução não pode ser inferior à primeira resposta.");
 
         TempoResposta = tempoResposta;
         TempoResolucao = tempoResolucao;

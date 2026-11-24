@@ -454,3 +454,14 @@ export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes:
     notas,
   };
 }
+
+export interface ConfiguracaoSlaDto {
+  id: number; produto: string; categoria: string;
+  prioridade: 'Baixa' | 'Media' | 'Alta' | 'Urgente';
+  tempoResposta: number; tempoResolucao: number; ativo: boolean; versao: number;
+}
+export type SalvarConfiguracaoSlaInput = Omit<ConfiguracaoSlaDto, 'id' | 'versao'> & { versao?: number };
+export const listarConfiguracoesSla = (signal?: AbortSignal) =>
+  request<ConfiguracaoSlaDto[]>('/api/sla-categorias/configuracoes', { signal });
+export const salvarConfiguracaoSla = (id: number | undefined, body: SalvarConfiguracaoSlaInput, signal?: AbortSignal) =>
+  request<ConfiguracaoSlaDto>(`/api/sla-categorias/configuracoes${id === undefined ? '' : `/${id}`}`, { method: id === undefined ? 'POST' : 'PUT', body, signal });

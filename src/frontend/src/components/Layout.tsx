@@ -37,7 +37,7 @@ function SidebarContent({ session, onLogout, themeMode, setThemeMode, onClose }:
   const nav: NavItem[] = [
     { path: '/chamados', label: isClient ? t('nav.myTickets') : t('nav.queue'), icon: isClient ? ConfirmationNumberOutlined : HeadsetMicOutlined },
     { path: '/relatorios', label: t('nav.reports'), icon: BarChartOutlined },
-    ...(session.role === 'admin' ? [{ path: '/usuarios' as const, label: t('nav.users'), icon: ManageAccountsOutlined }] : []),
+    ...(session.role === 'admin' ? [{ path: '/sla', label: t('slaAdmin.title'), icon: ShieldOutlined }, { path: '/usuarios' as const, label: t('nav.users'), icon: ManageAccountsOutlined }] : []),
   ];
   const soft = { color: atos.menuText, opacity: 0.7 };
   return (

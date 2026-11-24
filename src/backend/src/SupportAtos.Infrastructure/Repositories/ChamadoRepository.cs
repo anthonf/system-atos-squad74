@@ -114,7 +114,7 @@ public class ChamadoRepository : IChamadoRepository
             .Select(i => new { i.ChamadoId, Evidencia = new InteracaoSla(i.Id, i.CriadoEm, i.RespostaPublicaEquipeSla) })
             .ToListAsync(cancellationToken);
         var transicoes = await _context.LogsAuditoria.AsNoTracking()
-            .Where(l => ids.Contains(l.ChamadoId) && l.Acao == "StatusAlterado" && l.CampoAlterado == "status")
+            .Where(l => l.ChamadoId.HasValue && ids.Contains(l.ChamadoId.Value) && l.Acao == "StatusAlterado" && l.CampoAlterado == "status")
             .Select(l => new { l.ChamadoId, Evidencia = new TransicaoSla(l.Id, l.Data, l.ValorAnterior, l.ValorNovo) })
             .ToListAsync(cancellationToken);
         var porInteracao = interacoes.ToLookup(i => i.ChamadoId, i => i.Evidencia);

@@ -11,6 +11,8 @@ public class LogAuditoriaConfiguration : IEntityTypeConfiguration<LogAuditoria>
         builder.ToTable("log_auditoria");
 
         builder.HasKey(l => l.Id);
+        builder.Property(l => l.SlaCategoriaId).HasColumnName("sla_config_id");
+        builder.HasOne(l => l.SlaCategoria).WithMany().HasForeignKey(l => l.SlaCategoriaId).OnDelete(DeleteBehavior.NoAction);
 
         builder.Property(l => l.Id)
             .HasColumnName("id");

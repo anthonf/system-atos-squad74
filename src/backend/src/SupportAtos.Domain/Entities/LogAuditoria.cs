@@ -6,7 +6,11 @@ public class LogAuditoria
 {
     public int Id { get; private set; }
 
-    public int ChamadoId { get; private set; }
+    public int? ChamadoId { get; private set; }
+
+    public int? SlaCategoriaId { get; private set; }
+
+    public SlaCategoria? SlaCategoria { get; private set; }
 
     public Chamado? Chamado { get; private set; }
 
@@ -60,6 +64,10 @@ public class LogAuditoria
 
         return new LogAuditoria(chamadoId, usuarioId, acao.Trim(), campoAlterado, valorAnterior, valorNovo, data ?? DateTime.UtcNow);
     }
+
+    public static LogAuditoria RegistrarConfiguracaoSla(SlaCategoria regra, int usuarioId, string? anterior, string novo)
+        => new LogAuditoria(0, usuarioId, "ConfiguracaoSlaAlterada", "sla_config", anterior, novo, DateTime.UtcNow)
+        { ChamadoId = null, SlaCategoria = regra };
 
     internal static LogAuditoria RegistrarTransicaoStatus(
         Chamado chamado, int? executorId, StatusChamado anterior, StatusChamado novo, DateTime instante)

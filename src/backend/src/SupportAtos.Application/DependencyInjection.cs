@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<MudarStatusChamadoUseCase>();
         services.AddScoped<AtribuirAgenteUseCase>();
         services.AddScoped<ListarSlaCategoriasUseCase>();
+        services.AddScoped<ConfigurarSlaUseCase>();
         services.AddScoped<ListarAgentesUseCase>();
         services.AddScoped<CadastrarUsuarioUseCase>();
         services.AddScoped<FuncionarioAutenticacaoService>();

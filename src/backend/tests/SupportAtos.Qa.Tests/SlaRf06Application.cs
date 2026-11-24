@@ -64,6 +64,8 @@ public sealed class SlaRf06Application(string connection, string environment = "
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
+        // O teste de startup Production também precisa satisfazer a configuração de anexos.
+        builder.UseSetting("Anexos:DiretorioRaiz", Path.Combine(Path.GetTempPath(), "supportatos-qa-sla-anexos"));
         builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
         builder.UseSetting("ApiKeys:Portal:PrimaryHash", ApiKeyHasher.Hash(_portalKey));
         builder.UseSetting("ApiKeys:Portal:SecondaryHash", "");
