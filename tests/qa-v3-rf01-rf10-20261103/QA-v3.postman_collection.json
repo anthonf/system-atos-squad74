@@ -19,6 +19,18 @@
     {
       "key": "qa_jwt",
       "value": ""
+    },
+    {
+      "key": "codigo_publico",
+      "value": ""
+    },
+    {
+      "key": "anexo_id",
+      "value": ""
+    },
+    {
+      "key": "anexo_path",
+      "value": ""
     }
   ],
   "item": [
@@ -1330,6 +1342,48 @@
             }
           }
         }
+      },
+      "response": []
+    },
+    {
+      "name": "RF11 ANEXOS-01 upload (JWT)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{qa_jwt}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/chamados/{{codigo_publico}}/anexos",
+        "description": "RF11: envio multipart autenticado. Ajuste codigo_publico e anexo_path nas variaveis. interacaoId e opcional; omita para anexar a interacao inicial. Esperado: 201 com AnexoDto[].",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "arquivos",
+              "type": "file",
+              "src": "{{anexo_path}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "RF11 ANEXOS-02 download (JWT)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{qa_jwt}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{base_url}}/api/chamados/{{codigo_publico}}/anexos/{{anexo_id}}",
+        "description": "RF11: download autenticado do anexo retornado por ANEXOS-01. Ajuste anexo_id nas variaveis. Esperado: 200 attachment com Cache-Control private, no-store."
       },
       "response": []
     }

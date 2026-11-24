@@ -58,6 +58,7 @@ import type { Dayjs } from '../../dates';
 import { DATE_FORMAT } from '../../dates';
 import { MONO } from '../../tokens';
 import type { StatusKey, Ticket } from '../../types';
+import AttachmentPicker from '../AttachmentPicker';
 import FormTextField from '../form/FormTextField';
 import { Eyebrow, isAtRisk, PriorityLabel, StatTile, StatusChip, visuallyHidden } from '../ui';
 
@@ -111,7 +112,7 @@ function CustomerInsights({ tickets }: { tickets: Ticket[] }) {
 
 export function NewTicketModal(props: NewTicketModalProps) {
   const { onClose } = props;
-  const { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, produtos, categorias, onSubmit, carregarOpcoes } = useNewTicketModal(props);
+  const { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, anexos, produtos, categorias, onSubmit, carregarOpcoes } = useNewTicketModal(props);
 
   return (
     <Dialog open onClose={isSubmitting ? undefined : onClose} fullWidth maxWidth="xs" fullScreen={fullScreen} aria-labelledby="new-ticket-title"
@@ -151,6 +152,7 @@ export function NewTicketModal(props: NewTicketModalProps) {
             </FormTextField>
             <FormTextField<NewTicketForm> name="descricao" control={control} required multiline minRows={4} fullWidth size="small"
               label={t('newTicket.fields.description')} placeholder={t('newTicket.fields.descriptionPlaceholder')} />
+            <AttachmentPicker arquivos={anexos} onArquivosChange={(arquivos) => setValue('anexos', arquivos)} disabled={isSubmitting} />
           </Stack>
         )}
       </DialogContent>

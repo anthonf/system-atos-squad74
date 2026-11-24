@@ -7,19 +7,25 @@ import { toast } from 'sonner';
 import * as yup from 'yup';
 import {
   atribuirChamado,
+  baixarAnexo,
   chamadoDtoParaTicket,
   consultarChamado,
+  enviarAnexos,
   listarAgentes,
   mudarStatusChamado,
   responderChamado,
   STATUS_API,
   type AgenteDto,
+  type AnexoDto,
 } from '../../api';
 import { STAGES } from '../../data';
 import { notifyApiError } from '../../notify';
 import type { Role, Session, StatusKey, Ticket } from '../../types';
 
-const messageSchema = yup.object({ text: yup.string().trim().required('validation.required') });
+const messageSchema = yup.object({
+  text: yup.string().trim().required('validation.required'),
+  arquivos: yup.array<File>().default([]),
+});
 export type MessageFormValues = yup.InferType<typeof messageSchema>;
 export const STATUS_OPTIONS: StatusKey[] = ['aberto', 'em_andamento', 'aguardando_cliente', 'resolvido', 'fechado'];
 
@@ -79,14 +85,45 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
     }
   };
 
-  const send = async (texto: string) => {
-    if (fechado) return false;
-    return executar(() => responderChamado(ticket.id, texto, 'Publica'), t(isTeam ? 'detail.toasts.replyTeam' : 'detail.toasts.replyClient'));
+  const responderComAnexos = async (texto: string, tipo: 'Publica' | 'NotaInterna', arquivos: File[]) => {
+    const interacao = await responderChamado(ticket.id, texto, tipo);
+    if (arquivos.length === 0) return;
+    try {
+      await enviarAnexos(ticket.id, arquivos, interacao.id);
+    } catch (err) {
+      notifyApiError(err, t('attachments.errors.upload'));
+    }
   };
 
-  const addNote = async (texto: string) => {
-    if (!isTeam || fechado) return false;
-    return executar(() => responderChamado(ticket.id, texto, 'NotaInterna'), t('detail.toasts.noteSaved'));
+  const baixar = async (anexo: AnexoDto) => {
+    try {
+      await baixarAnexo(ticket.id, anexo);
+    } catch (err) {
+      notifyApiError(err, t('attachments.errors.download'));
+    }
+  };
+
+  const send = async (texto: string, arquivos: File[] = []) => {
+    if (!isTeam) {
+      const msg: MessageData = {
+        autor: user.nome,
+        autorId: user.usuarioId ?? 0,
+        tipo: 'cliente',
+        tipoInteracao: 'Publica',
+        data: new Date().toISOString(),
+        texto,
+      };
+      onUpdate({ ...ticket, mensagens: [...ticket.mensagens, msg], status: 'em_andamento' });
+      toast.success(t('detail.toasts.replyClient'));
+      return;
+    }
+    if (fechado) return;
+    await executar(() => responderComAnexos(texto, 'Publica', arquivos), t('detail.toasts.replyTeam'));
+  };
+
+  const addNote = async (texto: string, arquivos: File[] = []) => {
+    if (!isTeam || fechado) return;
+    await executar(() => responderComAnexos(texto, 'NotaInterna', arquivos), t('detail.toasts.noteSaved'));
   };
 
   const setStatus = async (s: StatusKey) => {
@@ -113,19 +150,20 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
 
   return {
     atos, t, tab, setTab, busy, fechado, isTeam, isMine, podeGerenciar, podeAssumir,
-    agentes, team, activeStep, send, addNote, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
+    agentes, team, activeStep, send, addNote, baixar, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
   };
 }
 
-export function useMessageForm(onSubmit: (text: string) => Promise<boolean>) {
-  const { control, handleSubmit, reset, formState: { isSubmitting } } = useForm<MessageFormValues>({
+export function useMessageForm(onSubmit: (text: string, arquivos: File[]) => Promise<void>) {
+  const { control, handleSubmit, setValue, watch, reset, formState: { isSubmitting } } = useForm<MessageFormValues>({
     resolver: yupResolver(messageSchema),
     mode: 'onTouched',
-    defaultValues: { text: '' },
+    defaultValues: { text: '', arquivos: [] },
   });
-  const submit = async ({ text }: MessageFormValues) => {
-    if (await onSubmit(text)) reset();
+  const submit = async ({ text, arquivos }: MessageFormValues) => {
+    await onSubmit(text, arquivos);
+    reset();
   };
 
-  return { control, handleSubmit, submit, isSubmitting };
+  return { control, handleSubmit, setValue, arquivos: watch('arquivos') ?? [], submit, isSubmitting };
 }

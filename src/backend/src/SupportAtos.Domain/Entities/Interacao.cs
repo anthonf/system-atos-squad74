@@ -55,9 +55,16 @@ public class Interacao
         return new Interacao(usuarioId, chamado.Id, tipo, mensagem.Trim(), criadoEm);
     }
 
-    public Anexo AdicionarAnexo(string nomeArquivo, string url, int tamanhoBytes)
+    public Anexo AdicionarAnexo(
+        string nomeArquivo,
+        string caminhoArmazenamento,
+        int tamanhoBytes,
+        string tipoMime,
+        string sha256,
+        DateTime criadoEm)
     {
-        var anexo = Anexo.Criar(this, nomeArquivo, url, tamanhoBytes);
+        var anexo = Anexo.Criar(
+            this, nomeArquivo, caminhoArmazenamento, tamanhoBytes, tipoMime, sha256, criadoEm);
         Anexos.Add(anexo);
         return anexo;
     }

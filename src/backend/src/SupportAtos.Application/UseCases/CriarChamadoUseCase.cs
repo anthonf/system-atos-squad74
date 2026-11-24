@@ -29,12 +29,11 @@ public class CriarChamadoUseCase
     }
 
     public Task<ChamadoDto> Handle(CriarChamadoInput input, CancellationToken cancellationToken = default)
-        => Handle(input, _currentUser.UsuarioAtual, null, cancellationToken);
+        => Handle(input, _currentUser.UsuarioAtual, cancellationToken);
 
     public async Task<ChamadoDto> Handle(
         CriarChamadoInput input,
         PortalUserContext usuarioAtual,
-        IReadOnlyList<AnexoInput>? anexos = null,
         CancellationToken cancellationToken = default)
     {
         var produto = ValidacaoTexto.Obrigatorio(input.Produto, "produto", 100);
@@ -65,16 +64,8 @@ public class CriarChamadoUseCase
             categoria,
             titulo,
             descricao);
-        var interacao = chamado.AdicionarInteracao(
+        chamado.AdicionarInteracao(
             usuarioAtual.UsuarioIdInterno, TipoInteracao.Publica, mensagem, DateTime.UtcNow);
-
-        if (anexos is not null)
-        {
-            foreach (var anexo in anexos)
-            {
-                interacao.AdicionarAnexo(anexo.NomeArquivo!, anexo.Url!, anexo.TamanhoBytes);
-            }
-        }
 
         await _chamadoRepository.AddAsync(chamado, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

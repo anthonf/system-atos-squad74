@@ -7,4 +7,7 @@
 # Porta local do PostgreSQL Docker; cada maquina pode usar um valor diferente.
 .supportatos.local.env
 
+# Anexos em armazenamento local (nunca versionar arquivos de usuários).
+storage/
+
 .vs/

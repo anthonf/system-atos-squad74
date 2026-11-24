@@ -48,6 +48,12 @@ EXPOSE 8080
 
 COPY --from=build /app/publish .
 
+# Anexos: diretório fora do webroot. Use um volume persistente em produção, por exemplo:
+#   -v supportatos-anexos:/app/storage/anexos
+# Em hospedagem com disco efêmero, substitua IArmazenamentoArquivos por um adaptador de objeto/S3.
+ENV Anexos__DiretorioRaiz=/app/storage/anexos
+RUN mkdir -p /app/storage/anexos && chown -R $APP_UID:$APP_UID /app/storage
+
 USER $APP_UID
 
 # A imagem não tem curl/wget; usa o /dev/tcp do bash para chamar /health.

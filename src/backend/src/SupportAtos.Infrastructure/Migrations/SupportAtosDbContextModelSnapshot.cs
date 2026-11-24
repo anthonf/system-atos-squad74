@@ -31,9 +31,18 @@ namespace SupportAtos.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CaminhoArmazenamento")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("caminho");
+
                     b.Property<int>("ChamadoId")
                         .HasColumnType("integer")
                         .HasColumnName("chamado_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("criado_em");
 
                     b.Property<int?>("InteracaoId")
                         .HasColumnType("integer")
@@ -44,18 +53,19 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("nome_arquivo");
 
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("sha256");
+
                     b.Property<int>("TamanhoBytes")
                         .HasColumnType("integer")
                         .HasColumnName("tamanho_bytes");
 
                     b.Property<string>("TipoMime")
+                        .IsRequired()
                         .HasColumnType("varchar(100)")
                         .HasColumnName("tipo_mime");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasColumnType("varchar(500)")
-                        .HasColumnName("caminho");
 
                     b.HasKey("Id");
 

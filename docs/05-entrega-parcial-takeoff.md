@@ -58,11 +58,11 @@ Sem relatório até o momento. Incluir descoberta/validação com ≥1 humano.
 | RF08 | Relatórios | Ess | Parcial | dashboard no front; endpoint de relatórios/exportação no backlog |
 | RF09 | Alertas | Ess | Planejado | sem job de alerta (backlog); GET /api/automacao/chamados expõe a fila para automações externas |
 | RF10 | SSO/grupo | Ess | Implementado | UserProvisioningService JIT |
-| RF11 | Anexos | Des | Parcial | entidade/DTO; upload de arquivos no backlog |
+| RF11 | Anexos | Des | Implementado | entidade/DTO; upload/download autenticados, limites, validação de extensão/MIME, auditoria, storage local, rate limit e testes; pickup no front |
 | RF12 | Papel | Des | Implementado | Cliente/Agente/Supervisor/Admin |
 | RF13 | Auditoria | Des | Parcial | LogAuditoria + ProvisionamentoAudit; cobertura de todos os fluxos no backlog |
 
-**Engenharia (Kanban):** Domain, Application (8 UseCases/Ports/DTOs), Infrastructure (repos, UoW, 3 Migrations, seeder), Api (controllers, exceções, /health), JIT (UserProvisioningService, ClaimsReader, Audit), frontend atendente (Login, Fila, Detalhe, Dashboard, Auth, api), testes xUnit + integração, TokenMinter + mint-token.ps1 — concluídos. Webhook (RF06) — concluído. Jobs de SLA/alertas, relatórios/export, upload, e-mail/WhatsApp — no backlog (Fase 2).
+**Engenharia (Kanban):** Domain, Application (8 UseCases/Ports/DTOs), Infrastructure (repos, UoW, 3 Migrations, seeder), Api (controllers, exceções, /health), JIT (UserProvisioningService, ClaimsReader, Audit), frontend atendente (Login, Fila, Detalhe, Dashboard, Auth, api), testes xUnit + integração, TokenMinter + mint-token.ps1 — concluídos. Webhook (RF06) e upload de anexos (RF11) — concluídos. Jobs de SLA/alertas, relatórios/export e e-mail/WhatsApp — no backlog (Fase 2).
 
 **IA no processo:** nenhuma integrada. Manter humano no controle, versionar prompts, sem sensíveis em modelos externos.
 
