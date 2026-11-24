@@ -35,9 +35,11 @@ public static class DtoMapper
 
     public static AnexoDto ToDto(Anexo anexo) => new(
         anexo.Id,
+        anexo.InteracaoId ?? 0,
         anexo.NomeArquivo,
-        anexo.Url,
-        anexo.TamanhoBytes);
+        anexo.TipoMime,
+        anexo.TamanhoBytes,
+        anexo.CriadoEm);
 
     public static InteracaoDto ToDto(
         Interacao interacao,

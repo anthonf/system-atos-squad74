@@ -1,11 +1,22 @@
 // Cliente HTTP autenticado. JWT em memória; cookie HttpOnly apenas nos endpoints de autenticação.
 import i18n from './i18n';
+import {
+  ANEXO_TAMANHO_MAX,
+  ANEXO_TOTAL_ENVIO_MAX,
+  ANEXOS_POR_ENVIO_MAX,
+  formatarBytes,
+  validarArquivosAnexo,
+  type AnexoDto,
+} from './attachments';
 import { ApiError, responseError, send } from './http';
 import { ensureAccessToken, expireSession, getAuthEpoch, getTokenVersion, refreshSession } from './auth';
 import { parseApiDate } from './dates';
+import { downloadAuthed, uploadMultipart, type UploadProgress } from './upload';
 import type {
   ApuracaoSla, CicloSla, PriorityKey, ResultadoSla, Session, SlaEstadoApi, StatusKey, Ticket, TipoInteracaoApi,
 } from './types';
+
+export type { AnexoDto };
 
 export const TITULO_MAX = 200;
 
@@ -108,7 +119,7 @@ export interface InteracaoDto {
   tipo: TipoInteracaoApi;
   mensagem: string;
   criadoEm: string;
-  anexos?: unknown[];
+  anexos?: AnexoDto[];
   usuarioNome?: string | null;
   papelUsuario?: PapelApi | null;
 }
@@ -197,8 +208,10 @@ async function request<T>(path: string, { method = 'GET', body, signal }: { meth
     if (epoch !== getAuthEpoch()) throw new ApiError(i18n.t('api.unauthorized'), 401);
     const response = await send(path, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: {
+        Accept: 'application/json', Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+      },
       ...(signal ? { signal } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -266,6 +279,44 @@ export const criarChamado = ({ titulo, produto, categoria, descricao }: NovoCham
     method: 'POST',
     body: { titulo: titulo.trim(), produto, categoria, mensagemInicial: descricao.trim() },
   });
+
+export async function enviarAnexos(
+  codigoPublico: string,
+  arquivos: File[],
+  interacaoId?: number,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<AnexoDto[]> {
+  const erros = validarArquivosAnexo(arquivos);
+  if (erros.length > 0) {
+    throw new ApiError(i18n.t(erros[0], {
+      max: ANEXOS_POR_ENVIO_MAX,
+      size: formatarBytes(ANEXO_TAMANHO_MAX),
+      total: formatarBytes(ANEXO_TOTAL_ENVIO_MAX),
+    }), 400, erros);
+  }
+  const dados = new FormData();
+  arquivos.forEach((arquivo) => dados.append('arquivos', arquivo, arquivo.name));
+  if (interacaoId !== undefined) dados.append('interacaoId', String(interacaoId));
+  return uploadMultipart<AnexoDto[]>(
+    `/api/chamados/${encodeURIComponent(codigoPublico)}/anexos`,
+    dados,
+    onProgress,
+  );
+}
+
+export async function baixarAnexo(codigoPublico: string, anexo: AnexoDto): Promise<void> {
+  const response = await downloadAuthed(
+    `/api/chamados/${encodeURIComponent(codigoPublico)}/anexos/${anexo.id}`,
+  );
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = anexo.nomeArquivo;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /* ---------------------------------------------------------------------- */
 /* Administração de usuários (perfil Admin)                                */
@@ -355,6 +406,7 @@ export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes:
       tipoInteracao: 'Publica' as const,
       data: parseApiDate(i.criadoEm).toISOString(),
       texto: i.mensagem,
+      anexos: i.anexos ?? [],
     }));
   if (mensagens.length === 0 && dto.descricao) {
     mensagens.push({
@@ -364,6 +416,7 @@ export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes:
       tipoInteracao: 'Publica',
       data: abertura,
       texto: dto.descricao,
+      anexos: [],
     });
   }
   const notas = interacoes
@@ -374,6 +427,7 @@ export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes:
       tipoInteracao: 'NotaInterna' as const,
       data: parseApiDate(i.criadoEm).toISOString(),
       texto: i.mensagem,
+      anexos: i.anexos ?? [],
     }));
 
   return {

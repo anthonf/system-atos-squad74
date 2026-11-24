@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import * as yup from 'yup';
 import type { SlaCategoriaDto } from '../../api';
-import { ApiError, chamadoDtoParaTicket, criarChamado, listarSlaCategorias, TITULO_MAX } from '../../api';
+import { ApiError, chamadoDtoParaTicket, criarChamado, enviarAnexos, listarSlaCategorias, TITULO_MAX } from '../../api';
 import type { Dayjs } from '../../dates';
 import { DATE_FORMAT, dayjs, formatDateTime } from '../../dates';
 import i18n from '../../i18n';
@@ -22,6 +22,7 @@ const newTicketSchema = yup.object({
   produto: yup.string().required('validation.required'),
   categoria: yup.string().required('validation.required'),
   descricao: yup.string().trim().required('validation.required'),
+  anexos: yup.array<File>().default([]),
 });
 export type NewTicketForm = yup.InferType<typeof newTicketSchema>;
 
@@ -135,10 +136,11 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
   const { control, handleSubmit, setError, setValue, watch, formState: { isSubmitting } } = useForm<NewTicketForm>({
     resolver: yupResolver(newTicketSchema),
     mode: 'onTouched',
-    defaultValues: { titulo: '', produto: PRODUCT_NONE, categoria: '', descricao: '' },
+    defaultValues: { titulo: '', produto: PRODUCT_NONE, categoria: '', descricao: '', anexos: [] },
   });
   const produto = watch('produto');
   const titulo = watch('titulo');
+  const anexos = watch('anexos') ?? [];
 
   const carregarOpcoes = () => {
     setCarregando(true);
@@ -160,6 +162,13 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
   const onSubmit = async (data: NewTicketForm) => {
     try {
       const criado = await criarChamado({ titulo: data.titulo, produto: data.produto, categoria: data.categoria, descricao: data.descricao });
+      if (data.anexos.length > 0) {
+        try {
+          await enviarAnexos(criado.codigoPublico, data.anexos);
+        } catch (err) {
+          notifyApiError(err, t('attachments.errors.uploadAfterCreate'));
+        }
+      }
       toast.success(t('newTicket.success', { id: criado.codigoPublico }));
       onCreate(chamadoDtoParaTicket(criado, user));
     } catch (err) {
@@ -172,7 +181,7 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
     }
   };
 
-  return { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, produtos, categorias, onSubmit, carregarOpcoes };
+  return { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, anexos, produtos, categorias, onSubmit, carregarOpcoes };
 }
 
 export function useCustomerInsights({ tickets }: { tickets: Ticket[] }) {

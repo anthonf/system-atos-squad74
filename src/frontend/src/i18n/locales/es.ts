@@ -124,6 +124,23 @@ const es: Locale = {
       replied: '{{name}} respondió', wrote: '{{name}} escribió', registered: 'Ticket registrado',
     },
   },
+  attachments: {
+    add: 'Adjuntar archivos', remove: 'Quitar {{name}}', download: 'Descargar {{name}}',
+    hint: 'Hasta {{max}} archivos, {{size}} por archivo y {{total}} en total.',
+    types: 'Formatos aceptados: PNG, JPG, GIF, WEBP, PDF, TXT, LOG, CSV, DOCX, XLSX y PPTX.',
+    errors: {
+      count: 'Envíe como máximo {{max}} archivos.',
+      size: 'Cada archivo debe tener como máximo {{size}}.',
+      total: 'El total de archivos adjuntos debe ser como máximo {{total}}.',
+      extension: 'Tipo de archivo no permitido.',
+      empty: 'No se permiten archivos vacíos.',
+      name: 'Nombre de archivo no válido.',
+      duplicate: 'Este archivo ya fue seleccionado.',
+      upload: 'No fue posible enviar los archivos adjuntos.',
+      uploadAfterCreate: 'Ticket creado, pero no fue posible enviar los archivos adjuntos. Intente adjuntarlos al ticket.',
+      download: 'No fue posible descargar el archivo adjunto.',
+    },
+  },
   newTicket: {
     eyebrow: 'Nueva solicitud', title: 'Abrir ticket', loadingOptions: 'Cargando opciones…',
     fields: {
@@ -151,6 +168,8 @@ const es: Locale = {
     leaveUnassigned: 'Dejar sin agente', status: 'Estado', teamFallback: 'Equipo de soporte', agentFallback: 'Agente',
     toasts: {
       replyTeam: 'Respuesta enviada al cliente.', replyClient: 'Actualización enviada al equipo de soporte.',
+      replyPartial: 'Respuesta enviada, pero falló la subida de archivos adjuntos. Vuelva a adjuntarlos.',
+      attachmentsSent: 'Archivos adjuntos enviados con éxito.',
       noteSaved: 'Nota interna guardada.', statusUpdated: 'Estado actualizado a "{{status}}".',
       unassigned: 'Asignación eliminada.', taken: 'Usted asumió el ticket.', reassigned: 'Ticket reasignado a {{agent}}.',
       autoAssigned: 'Ticket asignado automáticamente.',

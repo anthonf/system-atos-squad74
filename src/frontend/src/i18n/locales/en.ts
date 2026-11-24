@@ -124,6 +124,23 @@ const en: Locale = {
       replied: '{{name}} replied', wrote: '{{name}} wrote', registered: 'Ticket registered',
     },
   },
+  attachments: {
+    add: 'Attach files', remove: 'Remove {{name}}', download: 'Download {{name}}',
+    hint: 'Up to {{max}} files, {{size}} per file and {{total}} in total.',
+    types: 'Accepted formats: PNG, JPG, GIF, WEBP, PDF, TXT, LOG, CSV, DOCX, XLSX and PPTX.',
+    errors: {
+      count: 'Send at most {{max}} files.',
+      size: 'Each file must be at most {{size}}.',
+      total: 'The total size of attachments must be at most {{total}}.',
+      extension: 'File type not allowed.',
+      empty: 'Empty files are not allowed.',
+      name: 'Invalid file name.',
+      duplicate: 'This file has already been selected.',
+      upload: 'Could not upload the attachments.',
+      uploadAfterCreate: 'Ticket created, but the attachments could not be uploaded. Try attaching them to the ticket.',
+      download: 'Could not download the attachment.',
+    },
+  },
   newTicket: {
     eyebrow: 'New request', title: 'Open ticket', loadingOptions: 'Loading options…',
     fields: {
@@ -151,6 +168,8 @@ const en: Locale = {
     leaveUnassigned: 'Leave without agent', status: 'Status', teamFallback: 'Support team', agentFallback: 'Agent',
     toasts: {
       replyTeam: 'Reply sent to the customer.', replyClient: 'Update sent to the support team.',
+      replyPartial: 'Reply sent, but attachments failed to upload. Attach them again.',
+      attachmentsSent: 'Attachments sent successfully.',
       noteSaved: 'Internal note saved.', statusUpdated: 'Status updated to "{{status}}".',
       unassigned: 'Assignment removed.', taken: 'You took the ticket.', reassigned: 'Ticket reassigned to {{agent}}.',
       autoAssigned: 'Ticket assigned automatically.',

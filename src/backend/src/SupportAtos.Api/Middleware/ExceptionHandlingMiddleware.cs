@@ -44,6 +44,8 @@ public class ExceptionHandlingMiddleware
             ForbiddenException ex => (StatusCodes.Status403Forbidden, ToProblemDetails(StatusCodes.Status403Forbidden, "Acesso negado", new[] { ex.Message })),
             NotFoundException ex => (StatusCodes.Status404NotFound, ToProblemDetails(StatusCodes.Status404NotFound, "Não encontrado", new[] { ex.Message })),
             ConflictException ex => (StatusCodes.Status409Conflict, ToProblemDetails(StatusCodes.Status409Conflict, "Conflito", new[] { ex.Message })),
+            PayloadTooLargeException ex => (StatusCodes.Status413PayloadTooLarge, ToProblemDetails(StatusCodes.Status413PayloadTooLarge, "Arquivo muito grande", new[] { ex.Message })),
+            UnsupportedFileTypeException ex => (StatusCodes.Status415UnsupportedMediaType, ToProblemDetails(StatusCodes.Status415UnsupportedMediaType, "Tipo de arquivo não permitido", new[] { ex.Message })),
             BadHttpRequestException ex => (ex.StatusCode, ToProblemDetails(ex.StatusCode, "Requisição inválida", new[] { ex.Message })),
             JsonException ex => (StatusCodes.Status400BadRequest, ToProblemDetails(StatusCodes.Status400BadRequest, "Requisição inválida", new[] { ex.Message })),
             _ => HandleUnexpected(context, exception)

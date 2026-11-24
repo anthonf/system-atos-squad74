@@ -1,4 +1,5 @@
 // Tipos de domínio compartilhados pelo front.
+import type { AnexoDto } from './attachments';
 
 export type ThemeMode = 'light' | 'dark';
 export type Role = 'cliente' | 'agente' | 'supervisor' | 'admin';
@@ -51,6 +52,7 @@ export interface Message {
   /** Data/hora em ISO 8601 (exibida com formatDateTime). */
   data: string;
   texto: string;
+  anexos?: AnexoDto[];
 }
 
 export interface Note {
@@ -60,6 +62,7 @@ export interface Note {
   /** Data/hora em ISO 8601. */
   data: string;
   texto: string;
+  anexos?: AnexoDto[];
 }
 
 export interface Ticket {

@@ -30,6 +30,9 @@ public static class DependencyInjection
         services.AddScoped<ConsultarUsuarioUseCase>();
         services.AddScoped<ListarUsuariosPorGrupoUseCase>();
         services.AddScoped<ListarFuncionariosUseCase>();
+        services.AddScoped<AdicionarAnexosUseCase>();
+        services.AddScoped<BaixarAnexoUseCase>();
+        services.AddScoped<IAntivirusScanner, NullAntivirusScanner>();
 
         return services;
     }

@@ -1,7 +1,11 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
@@ -65,6 +69,12 @@ var webhookSettings = builder.Configuration
     .Get<WebhookSettings>() ?? new WebhookSettings();
 WebhookSettingsValidator.Validar(webhookSettings, builder.Environment);
 
+var anexosSettings = builder.Configuration
+    .GetSection(AnexosSettings.SectionName)
+    .Get<AnexosSettings>() ?? new AnexosSettings();
+AnexosSettingsValidator.Validar(anexosSettings, builder.Environment);
+builder.Services.Configure<AnexosSettings>(builder.Configuration.GetSection(AnexosSettings.SectionName));
+
 if (!string.IsNullOrWhiteSpace(webhookSettings.ApiKey))
 {
     var hashWebhook = ApiKeyHasher.Hash(webhookSettings.ApiKey);
@@ -78,6 +88,51 @@ if (!string.IsNullOrWhiteSpace(webhookSettings.ApiKey))
 }
 
 builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection(ApiKeySettings.SectionName));
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = anexosSettings.MaxTamanhoTotalPorEnvioBytes;
+    options.ValueCountLimit = anexosSettings.MaxArquivosPorEnvio + 2;
+    options.MultipartHeadersLengthLimit = 16 * 1024;
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("anexos", context =>
+    {
+        var usuario = context.User.FindFirst("sub")?.Value
+            ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var particao = string.IsNullOrWhiteSpace(usuario)
+            ? $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"}"
+            : $"usuario:{usuario}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(particao, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            QueueLimit = 0
+        });
+    });
+    options.OnRejected = async (rejected, cancellationToken) =>
+    {
+        var response = rejected.HttpContext.Response;
+        if (response.HasStarted)
+        {
+            return;
+        }
+
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+        response.ContentType = "application/problem+json";
+        await response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Muitas requisições",
+            Detail = "Muitos envios de anexos em pouco tempo. Tente novamente em instantes.",
+            Instance = rejected.HttpContext.Request.Path
+        }, cancellationToken: cancellationToken);
+    };
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -223,6 +278,16 @@ var app = builder.Build();
 // RF09: iniciar a API nao autoriza alterar o schema de um banco existente.
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.Use(async (context, next) =>
+{
+    var limite = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (limite is not null && !limite.IsReadOnly)
+    {
+        limite.MaxRequestBodySize = anexosSettings.MaxTamanhoTotalPorEnvioBytes + (1024 * 1024);
+    }
+
+    await next(context);
+});
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<SecurityRateLimitMiddleware>();
 
@@ -277,6 +342,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<PortalUserContextMiddleware>();
 

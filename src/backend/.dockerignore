@@ -46,3 +46,6 @@ Desktop.ini
 # ===== Logs =====
 *.log
 logs/
+
+# ===== Anexos (volume persistente, nunca entram na imagem) =====
+storage/

@@ -59,3 +59,14 @@ Os campos de chamado permaneceram iguais. As duas variantes retornaram 201, mas 
 | Código público | Retorno imediato (§2.1). | 35 criações tiveram códigos únicos; todos confirmados por SQL e GET. |
 
 Credenciais foram aleatórias e efêmeras. `X-Api-Key` e `Authorization` aparecem ocultados nas evidências. O nome de configuração `Sso__ApiKey` foi usado porque é o da implementação, sem torná-lo requisito v3. A geração/distribuição de chave ao portal não foi testada.
+
+## Atualização RF11 — contrato observado após implementação
+
+O registro histórico acima permanece como evidência da bateria original. A entrega posterior de anexos usa autenticação JWT da ferramenta (não API Key) e expõe:
+
+| Requisição | Autenticação | Corpo / resposta |
+|---|---|---|
+| `POST /api/chamados/{codigoPublico}/anexos` | `Authorization: Bearer <jwt>` | `multipart/form-data`: `arquivos` (1–5, extensões `.png .jpg .jpeg .gif .webp .pdf .txt .log .csv .docx .xlsx .pptx`, máx. 10 MB/arquivo e 25 MB/envio) e `interacaoId` opcional. `201` com `AnexoDto[]` (sem caminho de storage). |
+| `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` | `Authorization: Bearer <jwt>` | `200` com o arquivo em `attachment`, `Cache-Control: private, no-store`; `404` para anexo de outro grupo, de nota interna para Cliente ou inexistente. |
+
+`Content-Type` enviado no multipart é ignorado: o MIME é derivado da extensão no servidor. Limites adicionais por chamado: 20 arquivos e 50 MB. Erros de tamanho e tipo retornam `413` e `415`; envios acima de 20/minuto por usuário retornam `429`. O upload não dispara webhook. Ver `src/backend/README.md` e `src/frontend/README.md` para configuração e uso no portal.

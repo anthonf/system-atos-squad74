@@ -26,16 +26,28 @@ public class AnexoConfiguration : IEntityTypeConfiguration<Anexo>
             .HasColumnType("varchar(255)");
 
         // Coluna oficial: caminho (SQL enviado).
-        builder.Property(a => a.Url)
+        builder.Property(a => a.CaminhoArmazenamento)
             .HasColumnName("caminho")
-            .HasColumnType("varchar(500)");
+            .HasColumnType("varchar(500)")
+            .IsRequired();
 
         builder.Property(a => a.TamanhoBytes)
             .HasColumnName("tamanho_bytes");
 
         builder.Property(a => a.TipoMime)
             .HasColumnName("tipo_mime")
-            .HasColumnType("varchar(100)");
+            .HasColumnType("varchar(100)")
+            .IsRequired();
+
+        builder.Property(a => a.Sha256)
+            .HasColumnName("sha256")
+            .HasColumnType("varchar(64)")
+            .IsRequired();
+
+        builder.Property(a => a.CriadoEm)
+            .HasColumnName("criado_em")
+            .HasColumnType("timestamp")
+            .IsRequired();
 
         builder.HasIndex(a => a.InteracaoId);
         builder.HasIndex(a => a.ChamadoId);

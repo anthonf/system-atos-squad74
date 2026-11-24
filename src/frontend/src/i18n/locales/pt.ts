@@ -124,6 +124,23 @@ const pt = {
       replied: '{{name}} respondeu', wrote: '{{name}} escreveu', registered: 'Chamado registrado',
     },
   },
+  attachments: {
+    add: 'Anexar arquivos', remove: 'Remover {{name}}', download: 'Baixar {{name}}',
+    hint: 'Até {{max}} arquivos, {{size}} por arquivo e {{total}} no total.',
+    types: 'Formatos aceitos: PNG, JPG, GIF, WEBP, PDF, TXT, LOG, CSV, DOCX, XLSX e PPTX.',
+    errors: {
+      count: 'Envie no máximo {{max}} arquivos.',
+      size: 'Cada arquivo deve ter no máximo {{size}}.',
+      total: 'O total dos anexos deve ser no máximo {{total}}.',
+      extension: 'Tipo de arquivo não permitido.',
+      empty: 'Arquivos vazios não são permitidos.',
+      name: 'Nome de arquivo inválido.',
+      duplicate: 'Este arquivo já foi selecionado.',
+      upload: 'Não foi possível enviar os anexos.',
+      uploadAfterCreate: 'Chamado criado, mas não foi possível enviar os anexos. Tente anexá-los ao chamado.',
+      download: 'Não foi possível baixar o anexo.',
+    },
+  },
   newTicket: {
     eyebrow: 'Novo atendimento', title: 'Abrir chamado', loadingOptions: 'Carregando opções…',
     fields: {
@@ -151,6 +168,8 @@ const pt = {
     leaveUnassigned: 'Deixar sem agente', status: 'Status', teamFallback: 'Equipe de suporte', agentFallback: 'Agente',
     toasts: {
       replyTeam: 'Resposta enviada ao cliente.', replyClient: 'Atualização enviada à equipe de suporte.',
+      replyPartial: 'Resposta enviada, mas falha ao enviar anexos. Anexe-os novamente.',
+      attachmentsSent: 'Anexos enviados com sucesso.',
       noteSaved: 'Nota interna salva.', statusUpdated: 'Status atualizado para "{{status}}".',
       unassigned: 'Atribuição removida.', taken: 'Você assumiu o chamado.', reassigned: 'Chamado repassado para {{agent}}.',
       autoAssigned: 'Chamado atribuído automaticamente.',
