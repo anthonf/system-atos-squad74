@@ -52,6 +52,14 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
   const activeStep = ticket.status === 'fechado' ? STAGES.length : idx;
   const podeAssumir = isTeam && !isMine && (!ticket.agenteId || podeGerenciar) && !fechado;
 
+  // Anefos de uma resposta cuja mensagem já foi persistida, mas cujo upload
+  // falhou: permite reenviar somente estes arquivos, sem criar nova resposta.
+  const [anexosPendentes, setAnexosPendentes] = useState<{
+    interacaoId: number | undefined;
+    tipo: 'Publica' | 'NotaInterna';
+    arquivos: File[];
+  } | null>(null);
+
   useEffect(() => {
     if (!isTeam || !podeGerenciar) return;
     let ativo = true;
@@ -85,13 +93,20 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
     }
   };
 
-  const responderComAnexos = async (texto: string, tipo: 'Publica' | 'NotaInterna', arquivos: File[]) => {
+  const responderComAnexos = async (
+    texto: string,
+    tipo: 'Publica' | 'NotaInterna',
+    arquivos: File[],
+  ): Promise<{ interacaoId: number | undefined; anexosEnviados: boolean }> => {
     const interacao = await responderChamado(ticket.id, texto, tipo);
-    if (arquivos.length === 0) return;
+    const interacaoId = interacao?.id;
+    if (arquivos.length === 0) return { interacaoId, anexosEnviados: true };
     try {
-      await enviarAnexos(ticket.id, arquivos, interacao.id);
+      await enviarAnexos(ticket.id, arquivos, interacaoId!);
+      return { interacaoId, anexosEnviados: true };
     } catch (err) {
       notifyApiError(err, t('attachments.errors.upload'));
+      return { interacaoId, anexosEnviados: false };
     }
   };
 
@@ -103,27 +118,83 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
     }
   };
 
+  /** Persiste a resposta (mensagem e anexos) via API e recarrega o chamado.
+   *  Em sucesso parcial (mensagem salva, anexos falharam), guarda os arquivos
+   *  pendentes vinculados à interação já criada para reenvio posterior.
+   *  Lança erro quando há falha para que o formulário não limpe o texto nem
+   *  os arquivos que o usuário precise reenviar. */
+  const enviarResposta = async (
+    operacao: () => Promise<{ interacaoId: number | undefined; anexosEnviados: boolean }>,
+    sucesso: string,
+    arquivos: File[],
+    tipo: 'Publica' | 'NotaInterna',
+  ) => {
+    setBusy(true);
+    try {
+      const { interacaoId, anexosEnviados } = await operacao();
+      const completo = anexosEnviados || arquivos.length === 0;
+      if (completo) {
+        toast.success(sucesso);
+      } else {
+        // Mensagem salva, mas algum anexo falhou: sucesso parcial, não sucesso completo.
+        // Mantém os anexos pendentes atrelados à interação já persistida.
+        setAnexosPendentes({ interacaoId, tipo, arquivos });
+        toast.warning(t('detail.toasts.replyPartial'));
+      }
+      try {
+        await recarregar();
+      } catch (err) {
+        notifyApiError(err, t('detail.loadError'));
+      }
+      if (!completo) {
+        throw new Error('respostaParcial');
+      }
+    } catch (err) {
+      if ((err as Error)?.message !== 'respostaParcial') {
+        notifyApiError(err, t('detail.actionError'));
+      }
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Reenvia somente os anexos pendentes para a interação já persistida,
+   *  sem criar outra resposta no chamado. */
+  const reenviarAnexos = async () => {
+    const pendente = anexosPendentes;
+    if (!pendente) return;
+    setBusy(true);
+    try {
+      await enviarAnexos(ticket.id, pendente.arquivos, pendente.interacaoId);
+      setAnexosPendentes(null);
+      toast.success(t('detail.toasts.attachmentsSent'));
+      try {
+        await recarregar();
+      } catch (err) {
+        notifyApiError(err, t('detail.loadError'));
+      }
+    } catch (err) {
+      // Ainda falhou: mantém os anexos pendentes e informa sucesso parcial.
+      notifyApiError(err, t('attachments.errors.upload'));
+      toast.warning(t('detail.toasts.replyPartial'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (texto: string, arquivos: File[] = []) => {
     if (!isTeam) {
-      const msg: MessageData = {
-        autor: user.nome,
-        autorId: user.usuarioId ?? 0,
-        tipo: 'cliente',
-        tipoInteracao: 'Publica',
-        data: new Date().toISOString(),
-        texto,
-      };
-      onUpdate({ ...ticket, mensagens: [...ticket.mensagens, msg], status: 'em_andamento' });
-      toast.success(t('detail.toasts.replyClient'));
+      await enviarResposta(() => responderComAnexos(texto, 'Publica', arquivos), t('detail.toasts.replyClient'), arquivos, 'Publica');
       return;
     }
     if (fechado) return;
-    await executar(() => responderComAnexos(texto, 'Publica', arquivos), t('detail.toasts.replyTeam'));
+    await enviarResposta(() => responderComAnexos(texto, 'Publica', arquivos), t('detail.toasts.replyTeam'), arquivos, 'Publica');
   };
 
   const addNote = async (texto: string, arquivos: File[] = []) => {
     if (!isTeam || fechado) return;
-    await executar(() => responderComAnexos(texto, 'NotaInterna', arquivos), t('detail.toasts.noteSaved'));
+    await enviarResposta(() => responderComAnexos(texto, 'NotaInterna', arquivos), t('detail.toasts.noteSaved'), arquivos, 'NotaInterna');
   };
 
   const setStatus = async (s: StatusKey) => {
@@ -150,7 +221,9 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
 
   return {
     atos, t, tab, setTab, busy, fechado, isTeam, isMine, podeGerenciar, podeAssumir,
-    agentes, team, activeStep, send, addNote, baixar, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
+    agentes, team, activeStep, send, addNote, baixar, anexosPendentes, reenviarAnexos,
+    cancelarReenvio: () => setAnexosPendentes(null),
+    setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
   };
 }
 
@@ -161,7 +234,13 @@ export function useMessageForm(onSubmit: (text: string, arquivos: File[]) => Pro
     defaultValues: { text: '', arquivos: [] },
   });
   const submit = async ({ text, arquivos }: MessageFormValues) => {
-    await onSubmit(text, arquivos);
+    try {
+      await onSubmit(text, arquivos);
+    } catch {
+      // Falha ao persistir (ou sucesso parcial dos anexos): mantém texto e arquivos
+      // no formulário para o usuário tentar novamente. O erro já foi notificado.
+      return;
+    }
     reset();
   };
 

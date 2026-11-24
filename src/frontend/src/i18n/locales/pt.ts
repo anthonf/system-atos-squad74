@@ -149,6 +149,8 @@ const pt = {
     leaveUnassigned: 'Deixar sem agente', status: 'Status', teamFallback: 'Equipe de suporte', agentFallback: 'Agente',
     toasts: {
       replyTeam: 'Resposta enviada ao cliente.', replyClient: 'Atualização enviada à equipe de suporte.',
+      replyPartial: 'Resposta enviada, mas falha ao enviar anexos. Anexe-os novamente.',
+      attachmentsSent: 'Anexos enviados com sucesso.',
       noteSaved: 'Nota interna salva.', statusUpdated: 'Status atualizado para "{{status}}".',
       unassigned: 'Atribuição removida.', taken: 'Você assumiu o chamado.', reassigned: 'Chamado repassado para {{agent}}.',
       autoAssigned: 'Chamado atribuído automaticamente.',

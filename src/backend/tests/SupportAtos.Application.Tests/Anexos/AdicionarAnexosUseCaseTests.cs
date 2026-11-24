@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
 using SupportAtos.Application.Abstractions;
@@ -25,6 +26,7 @@ public class AdicionarAnexosUseCaseTests
         public required FakeArmazenamentoArquivos Armazenamento { get; init; }
         public required FakeAntivirusScanner Antivirus { get; init; }
         public required FakeAnexosUnitOfWork Unidade { get; init; }
+        public required IMemoryCache Cache { get; init; }
         public required AdicionarAnexosUseCase UseCase { get; init; }
         public required Chamado Chamado { get; init; }
         public required Interacao Interacao { get; init; }
@@ -52,6 +54,7 @@ public class AdicionarAnexosUseCaseTests
         var armazenamento = new FakeArmazenamentoArquivos();
         var antivirus = new FakeAntivirusScanner(aoEscanear);
         var unidade = new FakeAnexosUnitOfWork();
+        var cache = new MemoryCache(new MemoryCacheOptions());
         var usuario = new PortalUserContext(
             usuarioId, grupoUsuario, "u", "g", "u@atos.com", "Usuário", "Grupo", papel);
 
@@ -64,7 +67,8 @@ public class AdicionarAnexosUseCaseTests
             antivirus,
             unidade,
             OptionsFactory.Create(settings),
-            NullLogger<AdicionarAnexosUseCase>.Instance);
+            NullLogger<AdicionarAnexosUseCase>.Instance,
+            cache);
 
         return new Contexto
         {
@@ -75,6 +79,7 @@ public class AdicionarAnexosUseCaseTests
             Armazenamento = armazenamento,
             Antivirus = antivirus,
             Unidade = unidade,
+            Cache = cache,
             UseCase = useCase,
             Chamado = chamado,
             Interacao = interacao
@@ -243,5 +248,46 @@ public class AdicionarAnexosUseCaseTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Enviar(ctx, Arquivo("a.png", ConteudoPng())));
 
         Assert.Empty(ctx.Armazenamento.Arquivos);
+    }
+
+    [Fact]
+    public async Task EnviosConcorrentesParaOMesmoChamado_DevemRespeitarLimitePorChamado()
+    {
+        var ctx = CriarContexto();
+        var limite = ctx.Settings.MaxAnexosPorChamado;
+
+        // Pré-anexa até ficar a 2 arquivos do limite por chamado.
+        var existente = limite - 2;
+        for (var i = 0; i < existente; i++)
+        {
+            var anexo = Anexo.Criar(ctx.Interacao, $"antigo{i}.png", $"2026/01/{i}", 1, "image/png", new string('0', 64), DateTime.UtcNow);
+            ctx.Interacao.Anexos.Add(anexo);
+            await ctx.Anexos.AddEmLoteAsync([anexo]);
+        }
+
+        static async Task<int> Executar(Task<IReadOnlyList<AnexoDto>> tarefa)
+        {
+            try
+            {
+                var resultado = await tarefa;
+                return resultado.Count;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        var arquivo = (string nome) => Arquivo(nome, ConteudoPng());
+        var resultadoA = Executar(Enviar(ctx, arquivo("a.png"), arquivo("b.png")));
+        var resultadoB = Executar(Enviar(ctx, arquivo("c.png"), arquivo("d.png")));
+
+        await Task.WhenAll(resultadoA, resultadoB);
+
+        // Apenas um dos envios concorrentes deve ser aceito, preservando o limite por chamado.
+        var aceitos = resultadoA.Result + resultadoB.Result;
+        Assert.Equal(2, aceitos);
+        Assert.Equal(limite, ctx.Anexos.Anexos.Count);
+        Assert.Equal(2, ctx.Armazenamento.Arquivos.Count);
     }
 }

@@ -149,6 +149,8 @@ const es: Locale = {
     leaveUnassigned: 'Dejar sin agente', status: 'Estado', teamFallback: 'Equipo de soporte', agentFallback: 'Agente',
     toasts: {
       replyTeam: 'Respuesta enviada al cliente.', replyClient: 'Actualización enviada al equipo de soporte.',
+      replyPartial: 'Respuesta enviada, pero falló la subida de archivos adjuntos. Vuelva a adjuntarlos.',
+      attachmentsSent: 'Archivos adjuntos enviados con éxito.',
       noteSaved: 'Nota interna guardada.', statusUpdated: 'Estado actualizado a "{{status}}".',
       unassigned: 'Asignación eliminada.', taken: 'Usted asumió el ticket.', reassigned: 'Ticket reasignado a {{agent}}.',
       autoAssigned: 'Ticket asignado automáticamente.',

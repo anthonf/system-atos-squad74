@@ -79,7 +79,7 @@ export default function TicketDetail(props: TicketDetailProps) {
   const { ticket, user, onBack } = props;
   const {
     atos, t, tab, setTab, busy, fechado, isTeam, isMine, podeGerenciar, podeAssumir, agentes, team,
-    activeStep, send, addNote, baixar, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
+    activeStep, send, addNote, baixar, anexosPendentes, reenviarAnexos, cancelarReenvio, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
   } = useApp(props);
 
   return (
@@ -117,6 +117,28 @@ export default function TicketDetail(props: TicketDetailProps) {
               <MessageForm label={t('detail.message')} placeholder={isTeam ? t('detail.replyTeamPlaceholder') : t('detail.replyClientPlaceholder')}
                 submitLabel={t('detail.send')} disabled={fechado || busy} allowAttachments={isTeam && !fechado}
                 startIcon={<Send fontSize="small" />} onSubmit={send} />
+              {anexosPendentes && (
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    onClick={reenviarAnexos}
+                    disabled={busy}
+                    startIcon={<Send fontSize="small" />}
+                  >
+                    {t('detail.toasts.replyPartial')}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="text"
+                    color="error"
+                    onClick={cancelarReenvio}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                </Stack>
+              )}
             </Box>
           ) : (
             <Box role="tabpanel" id="panel-notas" aria-labelledby="tab-notas">

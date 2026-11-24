@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using System.Collections.Generic;
 using Microsoft.Extensions.Options;
 using SupportAtos.Application.Abstractions;
 using SupportAtos.Application.DTOs;
@@ -23,6 +25,18 @@ public class AdicionarAnexosUseCase
     private readonly IUnitOfWork _unitOfWork;
     private readonly AnexosSettings _settings;
     private readonly ILogger<AdicionarAnexosUseCase> _logger;
+    // A tabela de bloqueios é compartilhada por todas as instâncias deste use case
+    // no mesmo processo. Uma referência é contada ANTES da espera pelo semáforo,
+    // impedindo sua remoção enquanto há uploads ativos ou aguardando.
+    // Não protege múltiplos processos/servidores.
+    private static readonly object BloqueiosSync = new();
+    private static readonly Dictionary<int, BloqueioChamado> BloqueiosPorChamado = new();
+
+    private sealed class BloqueioChamado
+    {
+        public readonly SemaphoreSlim Semaforo = new(1, 1);
+        public int Referencias;
+    }
 
     public AdicionarAnexosUseCase(
         ICurrentUser currentUser,
@@ -33,7 +47,8 @@ public class AdicionarAnexosUseCase
         IAntivirusScanner antivirus,
         IUnitOfWork unitOfWork,
         IOptions<AnexosSettings> settings,
-        ILogger<AdicionarAnexosUseCase> logger)
+        ILogger<AdicionarAnexosUseCase> logger,
+        IMemoryCache cache)
     {
         _currentUser = currentUser;
         _chamadoRepository = chamadoRepository;
@@ -44,6 +59,7 @@ public class AdicionarAnexosUseCase
         _unitOfWork = unitOfWork;
         _settings = settings.Value;
         _logger = logger;
+        _ = cache; // Mantido na assinatura para compatibilidade com DI e testes existentes.
     }
 
     public async Task<IReadOnlyList<AnexoDto>> Handle(
@@ -72,109 +88,155 @@ public class AdicionarAnexosUseCase
                 $"Informe de 1 a {_settings.MaxArquivosPorEnvio} arquivos por envio.");
         }
 
-        var interacao = SelecionarInteracao(chamado, interacaoId, usuario);
-        var anexosAtuais = chamado.Interacoes.SelectMany(i => i.Anexos).ToList();
-        var bytesAtuais = anexosAtuais.Sum(a => (long)a.TamanhoBytes);
-
-        if (anexosAtuais.Count + arquivos.Count > _settings.MaxAnexosPorChamado)
-        {
-            throw new ValidationException("O limite de anexos por chamado foi atingido.");
-        }
-
-        var totalDeclarado = arquivos.Sum(a => a.Tamanho);
-        if (totalDeclarado > _settings.MaxTamanhoTotalPorEnvioBytes
-            || bytesAtuais + totalDeclarado > _settings.MaxTamanhoTotalPorChamadoBytes)
-        {
-            throw new PayloadTooLargeException("O tamanho total dos arquivos excede o limite permitido.");
-        }
-
-        var validados = new List<(ArquivoUpload Arquivo, ArquivoAnexoValidado Validado)>();
-        foreach (var arquivo in arquivos)
-        {
-            await using var cabecalho = arquivo.AbrirLeitura()
-                ?? throw new ValidationException("Não foi possível ler o arquivo enviado.");
-            var validado = await ValidadorArquivoAnexo.ValidarAsync(
-                arquivo.NomeArquivo, cabecalho, _settings.ExtensoesPermitidas, cancellationToken);
-            validados.Add((arquivo, validado));
-        }
-
-        var chavesGravadas = new List<string>();
-        var criados = new List<Anexo>();
+        // Garante que uploads simultâneos para o mesmo chamado não excedam os
+        // limites por chamada simultânea: leitura dos limites, gravação e
+        // persistência tornam-se atômicas por chamado.
+        var bloqueio = ReterBloqueioPorChamado(chamado.Id);
+        var adquirido = false;
         try
         {
-            long totalReal = 0;
-            foreach (var (arquivo, validado) in validados)
-            {
-                var chave = $"{DateTime.UtcNow:yyyy}/{DateTime.UtcNow:MM}/{Guid.NewGuid():N}";
-                using var hash = new HashCalculator();
-                await using (var origem = arquivo.AbrirLeitura()
-                    ?? throw new ValidationException("Não foi possível ler o arquivo enviado."))
-                {
-                    await using var medido = new StreamUploadMedido(
-                        origem, _settings.MaxTamanhoArquivoBytes, hash);
-                    await _armazenamento.SalvarAsync(medido, chave, cancellationToken);
+            await bloqueio.Semaforo.WaitAsync(cancellationToken);
+            adquirido = true;
 
-                    if (medido.Tamanho == 0)
+            var interacao = SelecionarInteracao(chamado, interacaoId, usuario);
+            var anexosAtuais = await _anexoRepository.ContarPorChamadoAsync(chamado.Id, cancellationToken);
+            var bytesAtuais = await _anexoRepository.SomarBytesPorChamadoAsync(chamado.Id, cancellationToken);
+
+            if (anexosAtuais + arquivos.Count > _settings.MaxAnexosPorChamado)
+            {
+                throw new ValidationException("O limite de anexos por chamado foi atingido.");
+            }
+
+            var totalDeclarado = arquivos.Sum(a => a.Tamanho);
+            if (totalDeclarado > _settings.MaxTamanhoTotalPorEnvioBytes
+                || bytesAtuais + totalDeclarado > _settings.MaxTamanhoTotalPorChamadoBytes)
+            {
+                throw new PayloadTooLargeException("O tamanho total dos arquivos excede o limite permitido.");
+            }
+
+            var validados = new List<(ArquivoUpload Arquivo, ArquivoAnexoValidado Validado)>();
+            foreach (var arquivo in arquivos)
+            {
+                await using var cabecalho = arquivo.AbrirLeitura()
+                    ?? throw new ValidationException("Não foi possível ler o arquivo enviado.");
+                var validado = await ValidadorArquivoAnexo.ValidarAsync(
+                    arquivo.NomeArquivo, cabecalho, _settings.ExtensoesPermitidas, cancellationToken);
+                validados.Add((arquivo, validado));
+            }
+
+            var chavesGravadas = new List<string>();
+            var criados = new List<Anexo>();
+            try
+            {
+                long totalReal = 0;
+                foreach (var (arquivo, validado) in validados)
+                {
+                    var chave = $"{DateTime.UtcNow:yyyy}/{DateTime.UtcNow:MM}/{Guid.NewGuid():N}";
+                    using var hash = new HashCalculator();
+                    await using (var origem = arquivo.AbrirLeitura()
+                        ?? throw new ValidationException("Não foi possível ler o arquivo enviado."))
                     {
-                        throw new ValidationException("Arquivos vazios não podem ser anexados.");
+                        await using var medido = new StreamUploadMedido(
+                            origem, _settings.MaxTamanhoArquivoBytes, hash);
+                        await _armazenamento.SalvarAsync(medido, chave, cancellationToken);
+
+                        if (medido.Tamanho == 0)
+                        {
+                            throw new ValidationException("Arquivos vazios não podem ser anexados.");
+                        }
+
+                        totalReal += medido.Tamanho;
+                        if (totalReal > _settings.MaxTamanhoTotalPorEnvioBytes
+                            || bytesAtuais + totalReal > _settings.MaxTamanhoTotalPorChamadoBytes)
+                        {
+                            throw new PayloadTooLargeException("O tamanho total dos arquivos excede o limite permitido.");
+                        }
                     }
 
-                    totalReal += medido.Tamanho;
-                    if (totalReal > _settings.MaxTamanhoTotalPorEnvioBytes
-                        || bytesAtuais + totalReal > _settings.MaxTamanhoTotalPorChamadoBytes)
+                    chavesGravadas.Add(chave);
+
+                    await using (var conteudo = await _armazenamento.AbrirLeituraAsync(chave, cancellationToken))
                     {
-                        throw new PayloadTooLargeException("O tamanho total dos arquivos excede o limite permitido.");
+                        await _antivirus.EscanearAsync(conteudo, cancellationToken);
+                    }
+
+                    criados.Add(interacao.AdicionarAnexo(
+                        validado.NomeArquivo,
+                        chave,
+                        (int)hash.Tamanho,
+                        validado.TipoMime,
+                        hash.ObterSha256(),
+                        DateTime.UtcNow));
+                }
+
+                await _anexoRepository.AddEmLoteAsync(criados, cancellationToken);
+
+                foreach (var anexo in criados)
+                {
+                    await _logAuditoriaRepository.AddAsync(LogAuditoria.Registrar(
+                        chamado.Id,
+                        usuario.UsuarioIdInterno,
+                        "AnexoAdicionado",
+                        "anexo",
+                        valorNovo: anexo.NomeArquivo), cancellationToken);
+                }
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception)
+            {
+                foreach (var chave in chavesGravadas)
+                {
+                    try
+                    {
+                        await _armazenamento.ExcluirAsync(chave, CancellationToken.None);
+                    }
+                    catch (Exception)
+                    {
+                        _logger.LogWarning("Falha ao remover arquivo órfão de anexo após erro no upload.");
                     }
                 }
 
-                chavesGravadas.Add(chave);
-
-                await using (var conteudo = await _armazenamento.AbrirLeituraAsync(chave, cancellationToken))
-                {
-                    await _antivirus.EscanearAsync(conteudo, cancellationToken);
-                }
-
-                criados.Add(interacao.AdicionarAnexo(
-                    validado.NomeArquivo,
-                    chave,
-                    (int)hash.Tamanho,
-                    validado.TipoMime,
-                    hash.ObterSha256(),
-                    DateTime.UtcNow));
+                throw;
             }
 
-            await _anexoRepository.AddEmLoteAsync(criados, cancellationToken);
-
-            foreach (var anexo in criados)
-            {
-                await _logAuditoriaRepository.AddAsync(LogAuditoria.Registrar(
-                    chamado.Id,
-                    usuario.UsuarioIdInterno,
-                    "AnexoAdicionado",
-                    "anexo",
-                    valorNovo: anexo.NomeArquivo), cancellationToken);
-            }
-
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return criados.Select(DtoMapper.ToDto).ToList();
         }
-        catch (Exception)
+        finally
         {
-            foreach (var chave in chavesGravadas)
+            if (adquirido)
+                bloqueio.Semaforo.Release();
+
+            LiberarBloqueioPorChamado(chamado.Id, bloqueio);
+        }
+    }
+
+    private static BloqueioChamado ReterBloqueioPorChamado(int chamadoId)
+    {
+        lock (BloqueiosSync)
+        {
+            if (!BloqueiosPorChamado.TryGetValue(chamadoId, out var bloqueio))
             {
-                try
-                {
-                    await _armazenamento.ExcluirAsync(chave, CancellationToken.None);
-                }
-                catch (Exception)
-                {
-                    _logger.LogWarning("Falha ao remover arquivo órfão de anexo após erro no upload.");
-                }
+                bloqueio = new BloqueioChamado();
+                BloqueiosPorChamado.Add(chamadoId, bloqueio);
             }
 
-            throw;
+            checked { bloqueio.Referencias++; }
+            return bloqueio;
         }
+    }
 
-        return criados.Select(DtoMapper.ToDto).ToList();
+    private static void LiberarBloqueioPorChamado(int chamadoId, BloqueioChamado bloqueio)
+    {
+        lock (BloqueiosSync)
+        {
+            bloqueio.Referencias--;
+            if (bloqueio.Referencias == 0)
+            {
+                BloqueiosPorChamado.Remove(chamadoId);
+                bloqueio.Semaforo.Dispose();
+            }
+        }
     }
 
     private static Interacao SelecionarInteracao(Chamado chamado, int? interacaoId, PortalUserContext usuario)

@@ -149,6 +149,8 @@ const en: Locale = {
     leaveUnassigned: 'Leave without agent', status: 'Status', teamFallback: 'Support team', agentFallback: 'Agent',
     toasts: {
       replyTeam: 'Reply sent to the customer.', replyClient: 'Update sent to the support team.',
+      replyPartial: 'Reply sent, but attachments failed to upload. Attach them again.',
+      attachmentsSent: 'Attachments sent successfully.',
       noteSaved: 'Internal note saved.', statusUpdated: 'Status updated to "{{status}}".',
       unassigned: 'Assignment removed.', taken: 'You took the ticket.', reassigned: 'Ticket reassigned to {{agent}}.',
       autoAssigned: 'Ticket assigned automatically.',
