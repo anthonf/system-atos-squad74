@@ -261,6 +261,14 @@ externa, com API simulada e SMTP de captura. A entrega não publica workflow ou 
 SMTP possui janela de resultado incerto entre envio e confirmação; consultar as limitações e o procedimento
 de recuperação antes de habilitar destinatários reais. Nenhum banco existente precisa ser migrado nesta etapa.
 
+## Configuração administrativa de SLA — RF07 / UC07a
+
+Configuração administrativa de SLA (RF07 / UC07a): página `/sla` para Admin,
+operações JWT em `/api/sla-categorias/configuracoes`, auditoria transacional e
+migration aditiva `ConfiguracaoAdministrativaSla`. Consulte o
+[contrato, decisões de domínio, arquivos e validações](../../docs/rf07-uc07a-configuracao-sla.md).
+A migration deve ser aplicada explicitamente no deploy autorizado.
+
 ## Testes sem banco
 
 ```powershell

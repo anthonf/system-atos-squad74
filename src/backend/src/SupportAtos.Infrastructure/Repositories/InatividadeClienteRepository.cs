@@ -24,9 +24,9 @@ public sealed class InatividadeClienteRepository(SupportAtosDbContext context) :
         if (chamados.Count == 0) { await transaction.CommitAsync(cancellationToken); return new(0, depoisId, []); }
         var ids = chamados.Select(c => c.Id).ToArray();
         var transicoes = await context.LogsAuditoria.AsNoTracking()
-            .Where(l => ids.Contains(l.ChamadoId) && l.Acao == "StatusAlterado" && l.CampoAlterado == "status")
+            .Where(l => l.ChamadoId.HasValue && ids.Contains(l.ChamadoId.Value) && l.Acao == "StatusAlterado" && l.CampoAlterado == "status")
             .GroupBy(l => l.ChamadoId).Select(g => g.OrderByDescending(l => l.Data).ThenByDescending(l => l.Id).First())
-            .ToDictionaryAsync(l => l.ChamadoId, cancellationToken);
+            .ToDictionaryAsync(l => l.ChamadoId!.Value, cancellationToken);
         // Sem carregar mensagens/notas; o autor original tambem protege contra mudancas posteriores de papel.
         var respondidos = (await context.Interacoes.AsNoTracking()
             .Where(i => ids.Contains(i.ChamadoId) && i.Tipo == TipoInteracao.Publica

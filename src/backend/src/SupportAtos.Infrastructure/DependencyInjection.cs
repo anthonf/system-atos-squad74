@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<INotificacaoSlaRepository, NotificacaoSlaRepository>();
         services.AddScoped<IInatividadeClienteRepository, InatividadeClienteRepository>();
         services.AddScoped<ISlaCategoriaRepository, SlaCategoriaRepository>();
+        services.AddScoped<IConfiguracaoSlaRepository, ConfiguracaoSlaRepository>();
         services.AddScoped<IProvisionamentoAuditRepository, ProvisionamentoAuditRepository>();
         services.AddScoped<IAnexoRepository, AnexoRepository>();
         services.AddScoped<ILogAuditoriaRepository, LogAuditoriaRepository>();

@@ -16,6 +16,7 @@ import TicketDetail from '../components/TicketDetail';
 import TicketList, { NewTicketModal } from '../components/TicketList';
 import { ViewSkeleton, visuallyHidden } from '../components/ui';
 import UserAdmin from '../components/UserAdmin';
+import SlaAdmin from '../components/SlaAdmin';
 import { DAYJS_LOCALE } from '../i18n';
 import type { Role } from '../types';
 
@@ -114,6 +115,7 @@ export default function SupportPortal() {
                   <Route path="/chamados" element={<TicketList tickets={tickets} loading={ticketsLoading} error={ticketsError} onRefresh={carregarChamados} role={session.role} user={session} onOpen={(id) => navigate(`/chamados/${id}`)} onNew={() => setShowNewTicket(true)} />} />
                   <Route path="/chamados/:id" element={<TicketDetailRoute tickets={tickets} session={session} onUpdate={updateTicket} />} />
                   <Route path="/relatorios" element={<Reports tickets={tickets} role={session.role} user={session} />} />
+                  <Route path="/sla" element={<RoleRoute allow={['admin']} role={session.role}><SlaAdmin key={`${session.email}:${session.role}`} /></RoleRoute>} />
                   <Route path="/usuarios" element={<RoleRoute allow={['admin']} role={session.role}><UserAdmin /></RoleRoute>} />
                   <Route path="*" element={<Navigate to="/chamados" replace />} />
                 </Routes>

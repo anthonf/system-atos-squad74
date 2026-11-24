@@ -35,6 +35,7 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 vi.mock('./components/Reports', () => ({ default: () => null }));
 vi.mock('./components/UserAdmin', () => ({ default: () => <div>Admin protegido</div> }));
+vi.mock('./components/SlaAdmin', () => ({ default: () => <div>SLA administrativo protegido</div> }));
 beforeEach(async () => {
   await i18n.changeLanguage('pt');
   auth.state = { status: 'restoring', session: null };
@@ -44,6 +45,16 @@ beforeEach(async () => {
   vi.mocked(listarChamados).mockResolvedValue([]);
   vi.mocked(consultarChamado).mockReset().mockRejectedValue(new ApiError('Inexistente', 404));
   vi.mocked(chamadoDtoParaTicket).mockReturnValue(ticketFixture());
+});
+
+it.each(['cliente', 'agente', 'supervisor', 'admin'] as const)('restringe /sla ao administrador: %s', async role => {
+  auth.state = { status: 'authenticated', session: { usuarioId: 1, role, nome: 'Usuário', empresa: null } };
+  render(<MemoryRouter initialEntries={['/sla']}><SupportPortal /></MemoryRouter>);
+  if (role === 'admin') expect(await screen.findByText('SLA administrativo protegido')).toBeInTheDocument();
+  else {
+    expect(await screen.findByText('Chamados protegidos')).toBeInTheDocument();
+    expect(screen.queryByText('SLA administrativo protegido')).not.toBeInTheDocument();
+  }
 });
 
 it.each([0, 500, 503])('mantém a rota após erro %s sem cache e permite nova tentativa', async (status) => {

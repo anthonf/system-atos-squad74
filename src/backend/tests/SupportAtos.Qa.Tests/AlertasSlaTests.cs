@@ -355,13 +355,22 @@ public sealed class AlertasSlaTests(QaPostgres postgres)
             var grupo = GrupoEmpresa.Criar("QA");
             var cliente = Usuario.Criar("QA", "qa@teste.invalid", null, PapelUsuario.Admin);
             var sla = SlaCategoria.Criar("QA", "SLA", Prioridade.Media, 100, 200);
-            db.AddRange(grupo, cliente, sla);
+            // A fixture deve usar o schema histórico, sem colunas introduzidas por migrations futuras.
+            db.AddRange(grupo, cliente);
             await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync("""
+                INSERT INTO sla_config (id, produto, categoria, prioridade, tempo_resposta_min, tempo_resolucao_min, ativo)
+                VALUES (900001, 'QA', 'SLA', 'Media', 100, 200, true)
+                """);
+            db.Entry(sla).Property(s => s.Id).CurrentValue = 900001;
             var chamado = Chamado.Criar("SA-PRESERVA", cliente.Id, grupo.Id, sla, "QA", "SLA", "Sintetico");
             db.Chamados.Add(chamado);
             await db.SaveChangesAsync();
-            chamado.MudarStatus(StatusChamado.EmAndamento, chamado.CriadoEm.AddSeconds(1), cliente.Id);
-            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE chamado SET status = 'EmAndamento', atualizado_em = criado_em + interval '1 second' WHERE id = {chamado.Id};
+                INSERT INTO log_auditoria (chamado_id, usuario_id, acao, campo_alterado, valor_anterior, valor_novo, criado_em)
+                SELECT id, {cliente.Id}, 'StatusAlterado', 'status', 'Aberto', 'EmAndamento', atualizado_em FROM chamado WHERE id = {chamado.Id}
+                """);
             var antes = await db.Chamados.AsNoTracking().SingleAsync();
             await migrator.MigrateAsync();
             var depois = await db.Chamados.AsNoTracking().SingleAsync();

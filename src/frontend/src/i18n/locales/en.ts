@@ -1,6 +1,38 @@
 import type { Locale } from './pt';
 
 const en: Locale = {
+  slaAdmin: {
+    "title": "SLA configuration",
+    "create": "New rule",
+    "editTitle": "Edit rule",
+    "product": "Product",
+    "category": "Category",
+    "priority": "Priority",
+    "response": "First response (minutes)",
+    "resolution": "Resolution (minutes)",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "all": "All",
+    "search": "Search",
+    "save": "Save",
+    "edit": "Edit",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "confirm": "Confirm change",
+    "impact": "New settings apply to new tickets. Existing deadlines will be preserved.",
+    "empty": "No rules found.",
+    "success": "Configuration saved.",
+    "invalid": "Enter valid fields and positive whole minutes. Resolution must be greater than or equal to response.",
+    "criteria": "Criteria are fixed after creation. New tickets use the highest active priority in the category.",
+    "Baixa": "Low",
+    "Media": "Medium",
+    "Alta": "High",
+    "Urgente": "Urgent",
+    "minutes": "{{value}} min",
+    "hours": "{{value}} h",
+    "days": "{{value}} d"
+},
   common: {
     cancel: 'Cancel', close: 'Close', back: 'Back', send: 'Send', refresh: 'Refresh',
     tryAgain: 'Try again', loading: 'Loading…', language: 'Language',
