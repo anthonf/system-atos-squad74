@@ -65,7 +65,7 @@ public class CriarChamadoUseCase
             titulo,
             descricao);
         chamado.AdicionarInteracao(
-            usuarioAtual.UsuarioIdInterno, TipoInteracao.Publica, mensagem, DateTime.UtcNow);
+            usuarioAtual.UsuarioIdInterno, TipoInteracao.Publica, mensagem, DateTime.UtcNow, respostaPublicaEquipeSla: false);
 
         await _chamadoRepository.AddAsync(chamado, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

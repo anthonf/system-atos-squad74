@@ -35,6 +35,9 @@ public class InteracaoConfiguration : IEntityTypeConfiguration<Interacao>
             .HasColumnName("criado_em")
             .HasColumnType("timestamp");
 
+        builder.Property(i => i.RespostaPublicaEquipeSla)
+            .HasColumnName("resposta_publica_equipe_sla");
+
         builder.HasIndex(i => i.ChamadoId);
         builder.HasIndex(i => i.UsuarioId);
 

@@ -9,7 +9,10 @@ export class ApiError extends Error {
 }
 export async function send(path: string, options: RequestInit): Promise<Response> {
   try { return await fetch(`${API_URL}${path}`, options); }
-  catch { throw new ApiError(i18n.t('api.network'), 0); }
+  catch (error) {
+    if (options.signal?.aborted || (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError')) throw error;
+    throw new ApiError(i18n.t('api.network'), 0);
+  }
 }
 export async function responseError(response: Response): Promise<ApiError> {
   let problem: { detail?: string; errors?: string[] | Record<string, string[]>; campo?: string } = {};

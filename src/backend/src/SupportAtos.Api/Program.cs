@@ -197,6 +197,10 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddApplication();
+builder.Services.AddOptions<InatividadeClienteOptions>()
+    .Bind(builder.Configuration.GetSection(InatividadeClienteOptions.SectionName))
+    .Validate(p => p.Valida(), "InatividadeCliente exige PrazoMinutos entre 1 e 525600 e Acao=Fechar; escalonamento nao possui mecanismo implementado.")
+    .ValidateOnStart();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddOptions<AuthSettings>()
     .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))
@@ -270,13 +274,8 @@ builder.Services.AddSingleton<ISecurityRateLimiter, SecurityRateLimiter>();
 
 var app = builder.Build();
 
-// Executar migrations automaticamente no startup (produção + Docker/Render)
-if (!app.Environment.IsEnvironment("Testing"))
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<SupportAtos.Infrastructure.Persistence.SupportAtosDbContext>();
-    await db.Database.MigrateAsync();
-}
+// Migrations sao uma operacao explicita de deploy/setup, nunca um efeito do startup.
+// RF09: iniciar a API nao autoriza alterar o schema de um banco existente.
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.Use(async (context, next) =>

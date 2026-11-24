@@ -1,3 +1,5 @@
+using SupportAtos.Domain.Enums;
+
 namespace SupportAtos.Domain.Entities;
 
 public class LogAuditoria
@@ -57,5 +59,18 @@ public class LogAuditoria
         }
 
         return new LogAuditoria(chamadoId, usuarioId, acao.Trim(), campoAlterado, valorAnterior, valorNovo, data ?? DateTime.UtcNow);
+    }
+
+    internal static LogAuditoria RegistrarTransicaoStatus(
+        Chamado chamado, int? executorId, StatusChamado anterior, StatusChamado novo, DateTime instante)
+    {
+        if (executorId is <= 0)
+            throw new Exceptions.DomainException("O executor da transicao e invalido.");
+        if (instante.Kind != DateTimeKind.Utc)
+            throw new Exceptions.DomainException("O instante da transicao deve estar em UTC.");
+
+        // A associacao permite ao EF preencher a FK tambem em agregados ainda sem ID.
+        return new LogAuditoria(chamado.Id, executorId, "StatusAlterado", "status",
+            anterior.ToString(), novo.ToString(), instante) { Chamado = chamado };
     }
 }

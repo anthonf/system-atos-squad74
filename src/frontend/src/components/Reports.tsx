@@ -1,12 +1,12 @@
 // Relatórios: totais, chamados por produto, categorias recorrentes e chamados próximos do SLA.
 import React, { useMemo, useState } from 'react';
-import { Box, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableRow, TextField, Typography } from '@mui/material';
+import { Box, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableRow, TextField, Tooltip as MuiTooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslation } from 'react-i18next';
 import { AccessTime, CheckCircleOutline, ConfirmationNumberOutlined } from '@mui/icons-material';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Eyebrow, isAtRisk, StatTile, visuallyHidden } from './ui';
+import { Eyebrow, hasSlaViolation, isAtRisk, SlaStateBadge, StatTile, visuallyHidden } from './ui';
 import { FONT, MONO } from '../tokens';
 import type { Role, Session, Ticket } from '../types';
 
@@ -31,6 +31,7 @@ export default function Reports({ tickets, role, user }: ReportsProps) {
   const porCategoria = categorias.map((c) => ({ nome: c, total: scoped.filter((t) => t.categoria === c).length })).sort((a, b) => b.total - a.total);
   const resolvidos = scoped.filter((t) => ['resolvido', 'fechado'].includes(t.status)).length;
   const emRisco = scoped.filter(isAtRisk);
+  const violados = scoped.filter(hasSlaViolation);
   const tick = { fontSize: 12, fontFamily: FONT, fill: atos.textSecondary };
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm')); // celular: barras horizontais, sem rótulo inclinado
@@ -102,7 +103,45 @@ export default function Reports({ tickets, role, user }: ReportsProps) {
               <TableRow key={t.id} sx={{ bgcolor: i % 2 === 1 ? atos.tableRowAlt : 'background.paper' }}>
                 <TableCell sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}>{t.id}</TableCell>
                 <TableCell>{t.categoria} — {t.empresa}</TableCell>
-                <TableCell align="right" sx={{ fontFamily: MONO, fontSize: 12, color: 'error.main' }}>{tr('sla.remaining', { hours: t.slaRestante })}</TableCell>
+                <TableCell align="right">
+                  {t.apuracaoSla ? (
+                    <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                      <MuiTooltip title={tr('sla.response')}><span><SlaStateBadge estado={t.apuracaoSla.resposta.estado} /></span></MuiTooltip>
+                      <MuiTooltip title={tr('sla.resolution')}><span><SlaStateBadge estado={t.apuracaoSla.resolucao.estado} /></span></MuiTooltip>
+                    </Stack>
+                  ) : (
+                    <Typography variant="caption" sx={{ color: 'text.disabled' }}>{tr('sla.unavailableShort')}</Typography>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody></Table>
+        </Paper>
+      )}
+
+      <Typography variant="h3" component="h2" sx={{ color: 'error.main', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 12, mt: 4, mb: 1.5 }}>{tr('reports.violatedTitle')}</Typography>
+      {violados.length === 0 ? (
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 1.5, color: 'text.secondary' }}>
+          <CheckCircleOutline sx={{ color: 'success.main', fontSize: 18 }} /><Typography>{tr('reports.noViolated')}</Typography>
+        </Stack>
+      ) : (
+        <Paper variant="outlined">
+          <Table size="small" aria-label={tr('reports.violatedTitle')}><TableBody>
+            {violados.map((t, i) => (
+              <TableRow key={t.id} sx={{ bgcolor: i % 2 === 1 ? atos.tableRowAlt : 'background.paper' }}>
+                <TableCell sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}>{t.id}</TableCell>
+                <TableCell>{t.categoria} — {t.empresa}</TableCell>
+                <TableCell align="right">
+                  <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>{tr(`status.${t.status}`)}</Typography>
+                    {t.apuracaoSla && (
+                      <>
+                        <MuiTooltip title={tr('sla.response')}><span><SlaStateBadge estado={t.apuracaoSla.resposta.estado} /></span></MuiTooltip>
+                        <MuiTooltip title={tr('sla.resolution')}><span><SlaStateBadge estado={t.apuracaoSla.resolucao.estado} /></span></MuiTooltip>
+                      </>
+                    )}
+                  </Stack>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody></Table>

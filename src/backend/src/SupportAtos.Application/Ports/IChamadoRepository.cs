@@ -6,6 +6,8 @@ namespace SupportAtos.Application.Ports;
 
 public interface IChamadoRepository
 {
+    Task<IAtualizacaoChamado> BloquearAtualizacaoAsync(string codigoPublico, CancellationToken cancellationToken = default);
+
     Task<Chamado?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
     Task<Chamado?> GetByCodigoPublicoAsync(string codigoPublico, CancellationToken cancellationToken = default);
@@ -21,4 +23,7 @@ public interface IChamadoRepository
         CancellationToken cancellationToken = default);
 
     Task<int> ContarAbertosPorAgenteAsync(int agenteId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<int, EvidenciasSla>> ObterEvidenciasSlaAsync(
+        IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default);
 }

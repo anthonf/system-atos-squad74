@@ -8,15 +8,43 @@ import {
   validarArquivosAnexo,
   type AnexoDto,
 } from './attachments';
+import { ApiError, responseError, send } from './http';
 import { ensureAccessToken, expireSession, getAuthEpoch, getTokenVersion, refreshSession } from './auth';
 import { parseApiDate } from './dates';
-import { ApiError, responseError, send } from './http';
 import { downloadAuthed, uploadMultipart, type UploadProgress } from './upload';
-import type { PriorityKey, Session, StatusKey, Ticket, TipoInteracaoApi } from './types';
+import type {
+  ApuracaoSla, CicloSla, PriorityKey, ResultadoSla, Session, SlaEstadoApi, StatusKey, Ticket, TipoInteracaoApi,
+} from './types';
 
 export type { AnexoDto };
 
 export const TITULO_MAX = 200;
+
+export interface NotificacaoSlaDto {
+  id: string;
+  codigoPublico: string;
+  dimensao: 'Resposta' | 'Resolucao';
+  nivel: 'Preventivo' | 'Estouro';
+  prazo: string;
+  criadoEm: string;
+  lidaEm: string | null;
+  cancelada: boolean;
+}
+export interface PaginaNotificacoesSlaDto {
+  itens: NotificacaoSlaDto[];
+  pagina: number;
+  tamanho: number;
+  total: number;
+  naoLidas: number;
+}
+export const listarNotificacoesSla = (pagina = 1, { signal }: { signal?: AbortSignal } = {}) =>
+  request<PaginaNotificacoesSlaDto>(`/api/notificacoes/sla?pagina=${pagina}&tamanho=20`, { signal });
+export const contarNotificacoesSla = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<{ naoLidas: number }>('/api/notificacoes/sla/nao-lidas/contagem', { signal });
+export const marcarNotificacaoSlaLida = (id: string, { signal }: { signal?: AbortSignal } = {}) =>
+  request<void>(`/api/notificacoes/sla/${encodeURIComponent(id)}/leitura`, { method: 'PUT', signal });
+export const marcarTodasNotificacoesSlaLidas = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<void>('/api/notificacoes/sla/leituras', { method: 'PUT', signal });
 
 /* ---------------------------------------------------------------------- */
 /* Contratos da API (espelham os DTOs do backend)                          */
@@ -31,6 +59,34 @@ export interface SlaCategoriaDto {
   produto: string;
   categoria: string;
   prioridade: string;
+}
+
+/** Espelha `ResultadoPrazoSlaDto`; enums são serializados como texto pelo backend. */
+export interface ResultadoPrazoSlaDto {
+  prazo: string | null;
+  momentoEfetivo: string | null;
+  estado: SlaEstadoApi;
+  atrasoSegundos: number | null;
+  antecedenciaSegundos: number | null;
+  motivo?: string | null;
+}
+
+/** Espelha `CicloSlaDto`. */
+export interface CicloSlaDto {
+  numero: number;
+  inicioEm: string;
+  resolvidoEm?: string | null;
+  fechadoEm?: string | null;
+  reabertoEm?: string | null;
+}
+
+/** Espelha `ApuracaoSlaDto`. Campo aditivo: respostas legadas podem não enviá-lo. */
+export interface ApuracaoSlaDto {
+  avaliadoEm: string;
+  resposta: ResultadoPrazoSlaDto;
+  resolucao: ResultadoPrazoSlaDto;
+  historicoCompleto: boolean;
+  ciclos: CicloSlaDto[];
 }
 
 export interface ChamadoDto {
@@ -54,6 +110,7 @@ export interface ChamadoDto {
   usuarioNome?: string | null;
   grupoEmpresaNome?: string | null;
   agenteNome?: string | null;
+  apuracaoSla?: ApuracaoSlaDto | null;
 }
 
 export interface InteracaoDto {
@@ -143,7 +200,7 @@ export interface NovoUsuarioInput {
 
 export { ApiError } from './http';
 
-async function request<T>(path: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, { method = 'GET', body, signal }: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   let token = await ensureAccessToken();
   const epoch = getAuthEpoch();
   const observedVersion = getTokenVersion();
@@ -151,8 +208,11 @@ async function request<T>(path: string, { method = 'GET', body }: { method?: str
     if (epoch !== getAuthEpoch()) throw new ApiError(i18n.t('api.unauthorized'), 401);
     const response = await send(path, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: {
+        Accept: 'application/json', Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+      },
+      ...(signal ? { signal } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (epoch !== getAuthEpoch()) throw new ApiError(i18n.t('api.unauthorized'), 401);
@@ -175,17 +235,17 @@ async function request<T>(path: string, { method = 'GET', body }: { method?: str
 /* Chamados — equipe (JWT interno)                                         */
 /* ---------------------------------------------------------------------- */
 
-export const listarChamados = (filtros: FiltrosChamados = {}) => {
+export const listarChamados = (filtros: FiltrosChamados = {}, { signal }: { signal?: AbortSignal } = {}) => {
   const params = new URLSearchParams();
   Object.entries(filtros).forEach(([chave, valor]) => {
     if (valor !== undefined && valor !== null) params.append(chave, String(valor));
   });
   const query = params.toString();
-  return request<ChamadoDto[]>(`/api/chamados${query ? `?${query}` : ''}`);
+  return request<ChamadoDto[]>(`/api/chamados${query ? `?${query}` : ''}`, { signal });
 };
 
-export const consultarChamado = (codigoPublico: string) =>
-  request<ChamadoDetalheDto>(`/api/chamados/${encodeURIComponent(codigoPublico)}`);
+export const consultarChamado = (codigoPublico: string, { signal }: { signal?: AbortSignal } = {}) =>
+  request<ChamadoDetalheDto>(`/api/chamados/${encodeURIComponent(codigoPublico)}`, { signal });
 
 export const responderChamado = (
   codigoPublico: string,
@@ -299,6 +359,36 @@ export const STATUS_API: Record<StatusKey, StatusApi> = {
 export const normalizar = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f_\s]/g, '').toLowerCase();
 export const statusDtoParaKey = (status: string): StatusKey => STATUS[normalizar(status)] ?? 'aberto';
 
+const dataApiOuNull = (valor?: string | null): string | null =>
+  valor ? parseApiDate(valor).toISOString() : null;
+
+/** Converte a apuração oficial; ausência do campo é esperada em respostas legadas. */
+export function apuracaoSlaDtoParaTicket(dto?: ApuracaoSlaDto | null): ApuracaoSla | undefined {
+  if (!dto?.resposta || !dto.resolucao) return undefined;
+  const resultado = (valor: ResultadoPrazoSlaDto): ResultadoSla => ({
+    prazo: dataApiOuNull(valor.prazo),
+    momentoEfetivo: dataApiOuNull(valor.momentoEfetivo),
+    estado: valor.estado,
+    atrasoSegundos: valor.atrasoSegundos ?? null,
+    antecedenciaSegundos: valor.antecedenciaSegundos ?? null,
+    motivo: valor.motivo ?? null,
+  });
+  const ciclo = (valor: CicloSlaDto): CicloSla => ({
+    numero: valor.numero,
+    inicioEm: parseApiDate(valor.inicioEm).toISOString(),
+    resolvidoEm: dataApiOuNull(valor.resolvidoEm),
+    fechadoEm: dataApiOuNull(valor.fechadoEm),
+    reabertoEm: dataApiOuNull(valor.reabertoEm),
+  });
+  return {
+    avaliadoEm: parseApiDate(dto.avaliadoEm).toISOString(),
+    resposta: resultado(dto.resposta),
+    resolucao: resultado(dto.resolucao),
+    historicoCompleto: dto.historicoCompleto,
+    ciclos: (dto.ciclos ?? []).map(ciclo),
+  };
+}
+
 /** ChamadoDto (e, opcionalmente, as interações do detalhe) -> formato usado pelas telas. */
 export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes: InteracaoDto[] = []): Ticket {
   const prazo = parseApiDate(dto.slaPrazo);
@@ -353,11 +443,13 @@ export function chamadoDtoParaTicket(dto: ChamadoDto, user: Session, interacoes:
     prioridade: PRIORIDADE[normalizar(dto.prioridade)] ?? 'media',
     status: statusDtoParaKey(dto.status),
     agente: dto.agenteNome ?? null,
+    apuracaoSla: apuracaoSlaDtoParaTicket(dto.apuracaoSla),
+    // Legado: só usado pela interface quando a API antiga não envia apuracaoSla.
     slaTotal: total,
     slaRestante: restante,
     abertura,
     aguardandoDesde: dto.aguardandoDesde ? parseApiDate(dto.aguardandoDesde).toISOString() : undefined,
-    prazoAutoEncerramento: dto.aguardandoDesde ? parseApiDate(dto.slaPrazo).toISOString() : undefined,
+    // `SlaPrazo` é o prazo de resolução (RF07), não o encerramento automático por inatividade.
     mensagens,
     notas,
   };

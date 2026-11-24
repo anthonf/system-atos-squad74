@@ -3,8 +3,10 @@ import {
   chamadoDtoParaTicket,
   criarChamado,
   listarChamados,
+  listarNotificacoesSla, contarNotificacoesSla, marcarNotificacaoSlaLida, marcarTodasNotificacoesSlaLidas,
   responderChamado,
   statusDtoParaKey,
+  type ApuracaoSlaDto,
   type ChamadoDto,
   type InteracaoDto,
 } from './api';
@@ -66,6 +68,21 @@ beforeEach(() => {
 });
 
 describe('cliente da API', () => {
+  it('notificacoes usam JWT e rotas do proprio usuario, sem escolher destinatario', async () => {
+    vi.mocked(send).mockResolvedValueOnce(json({ itens: [], pagina: 2, tamanho: 20, total: 0, naoLidas: 0 }))
+      .mockResolvedValueOnce(json({ naoLidas: 0 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await listarNotificacoesSla(2); await contarNotificacoesSla();
+    await marcarNotificacaoSlaLida('id/seguro'); await marcarTodasNotificacoesSlaLidas();
+    expect(vi.mocked(send).mock.calls.map(c => c[0])).toEqual([
+      '/api/notificacoes/sla?pagina=2&tamanho=20', '/api/notificacoes/sla/nao-lidas/contagem',
+      '/api/notificacoes/sla/id%2Fseguro/leitura', '/api/notificacoes/sla/leituras',
+    ]);
+    for (const [, options] of vi.mocked(send).mock.calls)
+      expect(options.headers).toEqual(expect.objectContaining({ Authorization: 'Bearer token-de-teste' }));
+    expect(vi.mocked(send).mock.calls[2][1].method).toBe('PUT');
+  });
   it('envia respostas públicas pelo contrato existente com autenticação', async () => {
     vi.mocked(send).mockResolvedValue(json(interacoes[0], 201));
     await responderChamado('AC/7', 'Resposta do cliente', 'Publica');
@@ -122,5 +139,68 @@ describe('chamadoDtoParaTicket', () => {
   it('normaliza status acentuado e sem acento', () => {
     expect(statusDtoParaKey('Aguardando Cliente')).toBe('aguardando_cliente');
     expect(statusDtoParaKey('AguardandoCliente')).toBe('aguardando_cliente');
+  });
+
+  it('mapeia apuracaoSla oficial sem derivar cumprimento do status', () => {
+    const apuracaoSla: ApuracaoSlaDto = {
+      avaliadoEm: '2026-11-12T11:00:00',
+      resposta: {
+        prazo: '2026-11-11T11:00:00',
+        momentoEfetivo: '2026-11-11T12:00:00',
+        estado: 'Violado',
+        atrasoSegundos: 3600,
+        antecedenciaSegundos: 0,
+      },
+      resolucao: {
+        prazo: '2026-11-12T10:00:00',
+        momentoEfetivo: '2026-11-12T10:01:01',
+        estado: 'Violado',
+        atrasoSegundos: 61,
+        antecedenciaSegundos: 0,
+      },
+      historicoCompleto: true,
+      ciclos: [{
+        numero: 1,
+        inicioEm: '2026-11-11T10:00:00',
+        resolvidoEm: '2026-11-12T10:01:01',
+        fechadoEm: null,
+        reabertoEm: null,
+      }],
+    };
+
+    const ticket = chamadoDtoParaTicket({
+      ...dto,
+      status: 'Resolvido',
+      aguardandoDesde: '2026-11-11T12:00:00',
+      apuracaoSla,
+    }, usuario, interacoes);
+
+    expect(ticket.status).toBe('resolvido');
+    expect(ticket.apuracaoSla).toMatchObject({
+      avaliadoEm: '2026-11-12T11:00:00.000Z',
+      resposta: {
+        prazo: '2026-11-11T11:00:00.000Z',
+        momentoEfetivo: '2026-11-11T12:00:00.000Z',
+        estado: 'Violado',
+        atrasoSegundos: 3600,
+        antecedenciaSegundos: 0,
+      },
+      resolucao: {
+        prazo: '2026-11-12T10:00:00.000Z',
+        momentoEfetivo: '2026-11-12T10:01:01.000Z',
+        estado: 'Violado',
+        atrasoSegundos: 61,
+      },
+      historicoCompleto: true,
+    });
+    expect(ticket.apuracaoSla?.ciclos[0].inicioEm).toBe('2026-11-11T10:00:00.000Z');
+    // O prazo de resolução do SLA não é reaproveitado como encerramento por inatividade.
+    expect(ticket.prazoAutoEncerramento).toBeUndefined();
+  });
+
+  it('mantém chamados legados sem apuracaoSla e sem inventar cumprimento', () => {
+    const ticket = chamadoDtoParaTicket({ ...dto, status: 'Fechado' }, usuario, interacoes);
+    expect(ticket.apuracaoSla).toBeUndefined();
+    expect(ticket.slaTotal).toBe(24);
   });
 });

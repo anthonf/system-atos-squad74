@@ -44,7 +44,7 @@ public class AdicionarAnexosUseCaseTests
         sla.SetIdForTest(1);
         var chamado = Chamado.Criar("SA-000000001", usuarioId, grupoChamado, sla, "Portal", "Login", "Título", "descrição");
         chamado.SetIdForTest(100);
-        var interacao = chamado.AdicionarInteracao(usuarioId, TipoInteracao.Publica, "Mensagem inicial", DateTime.UtcNow);
+        var interacao = chamado.AdicionarInteracao(usuarioId, TipoInteracao.Publica, "Mensagem inicial", DateTime.UtcNow, respostaPublicaEquipeSla: false);
         interacao.SetIdForTest(200);
 
         var chamados = new FakeChamadoRepository();
@@ -117,7 +117,7 @@ public class AdicionarAnexosUseCaseTests
     public async Task ClienteNaoPodeAnexarEmNotaInterna()
     {
         var ctx = CriarContexto();
-        var nota = ctx.Chamado.AdicionarInteracao(10, TipoInteracao.NotaInterna, "Nota", DateTime.UtcNow.AddMinutes(1));
+        var nota = ctx.Chamado.AdicionarInteracao(10, TipoInteracao.NotaInterna, "Nota", DateTime.UtcNow.AddMinutes(1), respostaPublicaEquipeSla: false);
         nota.SetIdForTest(201);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => ctx.UseCase.Handle(
@@ -136,7 +136,7 @@ public class AdicionarAnexosUseCaseTests
     public async Task InteracaoDeOutroAutor_DeveRetornarForbidden()
     {
         var ctx = CriarContexto();
-        var alheia = ctx.Chamado.AdicionarInteracao(999, TipoInteracao.Publica, "Outra", DateTime.UtcNow.AddMinutes(1));
+        var alheia = ctx.Chamado.AdicionarInteracao(999, TipoInteracao.Publica, "Outra", DateTime.UtcNow.AddMinutes(1), respostaPublicaEquipeSla: false);
         alheia.SetIdForTest(202);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => ctx.UseCase.Handle(

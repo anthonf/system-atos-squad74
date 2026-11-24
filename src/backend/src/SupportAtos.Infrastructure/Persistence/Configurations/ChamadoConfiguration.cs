@@ -84,6 +84,10 @@ public class ChamadoConfiguration : IEntityTypeConfiguration<Chamado>
             .HasColumnName("fechado_em")
             .HasColumnType("timestamp");
 
+        builder.Property(c => c.HistoricoSlaCompleto)
+            .HasColumnName("historico_sla_completo")
+            .HasDefaultValue(false);
+
         builder.HasIndex(c => c.UsuarioId);
         builder.HasIndex(c => c.GrupoEmpresaId);
         builder.HasIndex(c => c.AgenteId);

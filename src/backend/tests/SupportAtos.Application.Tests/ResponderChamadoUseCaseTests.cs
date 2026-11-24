@@ -54,6 +54,11 @@ public class ResponderChamadoUseCaseTests
         Assert.Equal("Diego Ramos", interacao.UsuarioNome);
         Assert.Equal(PapelUsuario.Agente, interacao.PapelUsuario);
         Assert.Equal("Já estamos verificando.", interacao.Mensagem);
+        var log = Assert.Single(Assert.Single(chamados.Chamados).LogsAuditoria);
+        Assert.Equal("Aberto", log.ValorAnterior);
+        Assert.Equal("EmAndamento", log.ValorNovo);
+        Assert.Equal(interacao.UsuarioId, log.UsuarioId);
+        Assert.Equal(interacao.CriadoEm, log.Data);
     }
 
     [Fact]
@@ -112,6 +117,7 @@ public class ResponderChamadoUseCaseTests
         Assert.Equal(StatusChamado.Aberto, chamado.Status);
         Assert.Equal(PapelUsuario.Cliente, resposta.PapelUsuario);
         Assert.Equal(3, resposta.UsuarioId);
+        Assert.Empty(chamado.LogsAuditoria);
     }
 
     [Fact]

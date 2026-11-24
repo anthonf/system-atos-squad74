@@ -163,10 +163,14 @@ export default function TicketDetail(props: TicketDetailProps) {
           {ticket.status === 'aguardando_cliente' && (
             <Paper variant="outlined" sx={{ p: 2, bgcolor: atos.purpleBg, borderColor: 'transparent' }}>
               <Typography variant="body2">
-                {t('detail.waiting', {
-                  since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
-                  until: ticket.prazoAutoEncerramento ? formatDateTime(ticket.prazoAutoEncerramento) : '—',
-                })}
+                {ticket.prazoAutoEncerramento
+                  ? t('detail.waiting', {
+                    since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
+                    until: formatDateTime(ticket.prazoAutoEncerramento),
+                  })
+                  : t('detail.waitingNoDeadline', {
+                    since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
+                  })}
               </Typography>
             </Paper>
           )}

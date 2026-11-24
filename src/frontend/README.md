@@ -69,7 +69,7 @@ Todas as requisições de chamado passam por `request()` em `src/api.ts` (JWT em
 - `GET /api/sla-categorias` — opções reais de produto/categoria do modal de abertura.
 - `POST /api/chamados/interno` — abre chamado usando o usuário autenticado e exige grupo de empresa; por isso o botão "Abrir novo chamado" some quando a sessão não tem grupo.
 
-`chamadoDtoParaTicket()` converte os DTOs para o modelo das telas: converte datas com `parseApiDate`, calcula SLA em horas a partir de `criadoEm`/`slaPrazo`, separa `Publica` em mensagens e `NotaInterna` em notas e preenche `usuarioNome`, `grupoEmpresaNome` e `agenteNome`. O stepper mantém as quatro etapas (`Aberto → Em andamento → Resolvido → Fechado`); `Aguardando cliente` aparece no status e no aviso de prazo, mas não é etapa. Chamado `Fechado` desabilita formulários e ações.
+`chamadoDtoParaTicket()` converte os DTOs para o modelo das telas: converte datas com `parseApiDate`, consome a apuração oficial `apuracaoSla` (resposta e resolução separadas, com prazos, instantes efetivos e diferenças em segundos), separa `Publica` em mensagens e `NotaInterna` em notas e preenche `usuarioNome`, `grupoEmpresaNome` e `agenteNome`. `slaTotal`/`slaRestante` permanecem apenas como fallback para respostas legadas sem `apuracaoSla`; o status do chamado nunca é usado para inferir cumprimento. O stepper mantém as quatro etapas (`Aberto → Em andamento → Resolvido → Fechado`); `Aguardando cliente` aparece no status e no aviso de prazo, mas não é etapa. Chamado `Fechado` desabilita formulários e ações.
 
 ### Anexos
 
@@ -215,13 +215,18 @@ O código ainda tem os ramos da visão de cliente (`role === 'cliente'`), mas ne
 - **Testes:** front — `npm test` (`src/components/NewTicketModal.test.tsx`, `src/auth.test.ts`); backend — `dotnet test`
   (`CriarChamadoUseCaseTests` e `SupportAtosApiTests.CriarChamado_SemTitulo_DeveRetornar400IndicandoOCampoTitulo`).
 
+## Central de notificações de SLA
+
+Notificações de SLA e leitura são persistidas pelo backend. O sino é exclusivo da equipe,
+consulta `/api/notificacoes/sla` com JWT e atualiza a cada 60 segundos enquanto a página está visível.
+`SlaNotifications` e `useSlaNotifications` cuidam de paginação, leitura confirmada pela API,
+navegação e proteção contra respostas de sessões anteriores. A leitura não conclui e-mails.
+
 ## O que ainda é só interface
 
 - "Esqueci minha senha" e "Exportar" são visuais. "Atualizar" recarrega a fila/detalhe da API. "Lembrar acesso" fica marcado e desabilitado:
   a duração do acesso persistente é definida pelo cookie do backend, sem armazenamento de senha no navegador.
 - Seleção de colunas persistida (`<ColumnSelector/>` do template de tela) não foi feita.
-- Notificações e leitura vivem no estado local; numa integração real viriam do webhook
-  de eventos (seção 2.3 do termo).
 
 ### Organização das quatro telas (issue #38)
 
