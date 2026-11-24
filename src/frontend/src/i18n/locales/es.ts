@@ -84,6 +84,10 @@ const es: Locale = {
     context: { agente: 'Equipo de soporte', supervisor: 'Supervisión', admin: 'Administración' },
   },
   notifications: {
+    history: 'Alertas de SLA registradas', near: 'Próximo al vencimiento', breached: 'Vencido',
+    deadline: 'Plazo: {{date}}', recorded: 'Registrado el {{date}}', cancelled: 'Alerta histórica cancelada',
+    loadError: 'No se pudieron actualizar las notificaciones. Inténtelo de nuevo.',
+    previous: 'Anterior', next: 'Siguiente', page: '{{page}} de {{total}}',
     title: 'Notificaciones', markAll: 'Marcar todo como leído', empty: 'Ninguna notificación.',
     ticketRegistered: 'Ticket {{id}} registrado con éxito.', now: 'ahora',
   },

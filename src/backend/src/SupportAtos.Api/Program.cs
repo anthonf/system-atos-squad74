@@ -215,13 +215,8 @@ builder.Services.AddSingleton<ISecurityRateLimiter, SecurityRateLimiter>();
 
 var app = builder.Build();
 
-// Executar migrations automaticamente no startup (produção + Docker/Render)
-if (!app.Environment.IsEnvironment("Testing"))
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<SupportAtos.Infrastructure.Persistence.SupportAtosDbContext>();
-    await db.Database.MigrateAsync();
-}
+// Migrations sao uma operacao explicita de deploy/setup, nunca um efeito do startup.
+// RF09: iniciar a API nao autoriza alterar o schema de um banco existente.
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();

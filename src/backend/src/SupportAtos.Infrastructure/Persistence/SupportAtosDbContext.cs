@@ -33,6 +33,10 @@ public class SupportAtosDbContext : DbContext
 
     public DbSet<Chamado> Chamados => Set<Chamado>();
 
+    public DbSet<AlertaSla> AlertasSla => Set<AlertaSla>();
+
+    public DbSet<EntregaAlertaSla> EntregasAlertaSla => Set<EntregaAlertaSla>();
+
     public DbSet<Interacao> Interacoes => Set<Interacao>();
 
     public DbSet<Anexo> Anexos => Set<Anexo>();

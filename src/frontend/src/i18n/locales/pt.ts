@@ -84,6 +84,10 @@ const pt = {
     context: { agente: 'Equipe de suporte', supervisor: 'Supervisão', admin: 'Administração' },
   },
   notifications: {
+    history: 'Alertas de SLA registrados', near: 'Proximidade', breached: 'Estouro',
+    deadline: 'Prazo: {{date}}', recorded: 'Registrado em {{date}}', cancelled: 'Alerta histórico cancelado',
+    loadError: 'Não foi possível atualizar as notificações. Tente novamente.',
+    previous: 'Anterior', next: 'Próxima', page: '{{page}} de {{total}}',
     title: 'Notificações', markAll: 'Marcar tudo como lido', empty: 'Nenhuma notificação.',
     ticketRegistered: 'Chamado {{id}} registrado com sucesso.', now: 'agora',
   },

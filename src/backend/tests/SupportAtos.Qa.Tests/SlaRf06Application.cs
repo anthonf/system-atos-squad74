@@ -49,7 +49,7 @@ public sealed class SlaRf06Handler(string expectedKey) : HttpMessageHandler
     }
 }
 
-public sealed class SlaRf06Application(string connection) : WebApplicationFactory<Program>
+public sealed class SlaRf06Application(string connection, string environment = "Testing", TimeProvider? relogio = null) : WebApplicationFactory<Program>
 {
     public const string Destination = "https://sla-rf06.example.invalid/events";
     private const string Issuer = "sla-rf06-qa";
@@ -57,16 +57,17 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly string _portalKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private readonly string _webhookKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private readonly string _automacaoKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public SlaRf06Handler Capture { get; private set; } = null!;
     public QaDatabaseErrors Errors { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
         builder.UseSetting("ApiKeys:Portal:PrimaryHash", ApiKeyHasher.Hash(_portalKey));
         builder.UseSetting("ApiKeys:Portal:SecondaryHash", "");
-        builder.UseSetting("ApiKeys:Automacao:PrimaryHash", ApiKeyHasher.Hash(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))));
+        builder.UseSetting("ApiKeys:Automacao:PrimaryHash", ApiKeyHasher.Hash(_automacaoKey));
         builder.UseSetting("ApiKeys:Automacao:SecondaryHash", "");
         builder.UseSetting("Sso:Issuer", Issuer);
         builder.UseSetting("Sso:Audience", Audience);
@@ -79,6 +80,7 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
         builder.ConfigureLogging(logging => { logging.ClearProviders(); logging.AddProvider(Errors); });
         builder.ConfigureServices(services =>
         {
+            if (relogio is not null) services.AddSingleton<TimeProvider>(relogio);
             Capture = new SlaRf06Handler(_webhookKey);
             // Abrange todos os clientes da factory, inclusive o cliente nomeado "webhooks".
             // Substitui apenas o transporte: mantém HttpClient, serialização e dispatcher reais.
@@ -87,20 +89,32 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
         });
     }
 
-    public void Authenticate(HttpRequestMessage request, bool agent)
+    public void AuthenticateAutomation(HttpRequestMessage request) => request.Headers.Add("X-Api-Key", _automacaoKey);
+
+    public void AuthenticateInterno(HttpRequestMessage request, int usuarioId, PapelUsuario papel)
+    {
+        var now = DateTime.UtcNow;
+        var token = new JwtSecurityToken(Issuer, Audience, [
+            new Claim("sub", usuarioId.ToString()), new Claim("name", "Equipe QA"),
+            new Claim("email", "equipe@qa.example.invalid"), new Claim("role", papel.ToString()), new Claim("tipo", "interno")
+        ], now.AddSeconds(-5), now.AddMinutes(5), new SigningCredentials(new RsaSecurityKey(_rsa), SecurityAlgorithms.RsaSha256));
+        lock (_rsa) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+    }
+
+    public void Authenticate(HttpRequestMessage request, bool agent, PapelUsuario papel = PapelUsuario.Agente)
     {
         if (!agent) { request.Headers.Add("X-Api-Key", _portalKey); return; }
         var now = DateTime.UtcNow;
         var token = new JwtSecurityToken(Issuer, Audience, [
             new Claim("sub", "62001"), new Claim("name", "Agente QA SLA"),
             new Claim("email", "agente-sla@qa.example.invalid"), new Claim("grupo_empresa_id", "72001"),
-            new Claim("grupo_empresa_nome", "Equipe QA SLA"), new Claim("role", "Agente")
+            new Claim("grupo_empresa_nome", "Equipe QA SLA"), new Claim("role", papel.ToString())
         ], now.AddSeconds(-5), now.AddMinutes(5),
             new SigningCredentials(new RsaSecurityKey(_rsa), SecurityAlgorithms.RsaSha256));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
     }
 
-    public string Sanitize(string text) => text.Replace(_portalKey, "[SEGREDO]").Replace(_webhookKey, "[SEGREDO]");
+    public string Sanitize(string text) => text.Replace(_portalKey, "[SEGREDO]").Replace(_webhookKey, "[SEGREDO]").Replace(_automacaoKey, "[SEGREDO]");
 
     protected override void Dispose(bool disposing)
     {

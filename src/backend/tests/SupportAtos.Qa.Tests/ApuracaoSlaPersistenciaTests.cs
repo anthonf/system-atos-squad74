@@ -154,7 +154,7 @@ public sealed class ApuracaoSlaPersistenciaTests(QaPostgres postgres)
             await using (var db = Context(real.Database))
             {
                 // Apenas no banco descartavel: simula registros que existiam no schema anterior.
-                var anteriores = db.Database.GetMigrations().Where(m => !m.EndsWith("AdicionarEvidenciasApuracaoSla")).ToArray();
+                var anteriores = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith("AdicionarEvidenciasApuracaoSla")).ToArray();
                 var migrator = db.GetService<IMigrator>();
                 await migrator.MigrateAsync(anteriores.Last());
                 await migrator.MigrateAsync();

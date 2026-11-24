@@ -1,0 +1,811 @@
+{
+  "name": "SupportAtos RF09 - SLA Email",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rf09-0",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rf09-1",
+      "name": "Execucao controlada",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "rf09-2",
+      "name": "Configurar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "api",
+              "name": "apiBaseUrl",
+              "value": "https://supportatos-api.example.invalid",
+              "type": "string"
+            },
+            {
+              "id": "portal",
+              "name": "portalBaseUrl",
+              "value": "https://supportatos.example.invalid",
+              "type": "string"
+            },
+            {
+              "id": "sender",
+              "name": "remetente",
+              "value": "suporte@example.invalid",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "rf09-3",
+      "name": "Validar configuracao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nfor (const key of ['apiBaseUrl', 'portalBaseUrl']) {\n  // Subconjunto intencional de URL: sandbox Code nao expoe URL e nao exige modulos externos.\n  const u = typeof c[key] === 'string' && /^(https?):\\/\\/([a-z0-9.-]+)(?::([0-9]{1,5}))?(\\/[a-z0-9/_~.%-]*)?$/i.exec(c[key]);\n  if (!u || u[2].toLowerCase().endsWith('.invalid') || u[2].endsWith('.') ||\n      (u[3] && (Number(u[3]) < 1 || Number(u[3]) > 65535)) ||\n      (u[1].toLowerCase() !== 'https' && !['localhost', '127.0.0.1'].includes(u[2].toLowerCase())))\n    throw new Error('RF09_CONFIGURACAO_URL');\n  c[key] = c[key].replace(/\\/$/, '');\n}\nif (!/^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/.test(c.remetente)) throw new Error('RF09_REMETENTE');\nreturn [{json: {...c, inicioMs: Date.now(), depoisId: 0, reservas: 0, sucessos: 0, falhas: 0}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-4",
+      "name": "Contexto avaliacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{json: $input.first().json, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-5",
+      "name": "Avaliar SLA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiBaseUrl + \"/api/automacao/sla/avaliacoes\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { depoisId: $json.depoisId, tamanho: 1000 } }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "notes": "Selecionar a credencial Header Auth: X-Api-Key, escopo automacao. Nunca colocar a chave no JSON."
+    },
+    {
+      "id": "rf09-6",
+      "name": "Validar avaliacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Contexto avaliacao').item.json;\nconst r = $input.first().json;\nconst b = r.body;\nif (r.statusCode !== 200 || !b || !Number.isInteger(b.avaliados) || b.avaliados < 0 || b.avaliados > 1000 ||\n    !Number.isInteger(b.proximoId) || b.proximoId < c.depoisId ||\n    (b.avaliados > 0 && b.proximoId <= c.depoisId) || !Number.isInteger(b.alertasCriados) || b.alertasCriados < 0)\n  throw new Error('RF09_RESPOSTA_AVALIACAO');\nreturn [{json: {...c, depoisId: b.proximoId, continuar: b.avaliados > 0}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-7",
+      "name": "Mais chamados?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Mais chamados?",
+              "leftValue": "={{ $json.continuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rf09-8",
+      "name": "Contexto reserva",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{json: {...c, continuar: c.reservas < 20 && Date.now() - c.inicioMs < 45000}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-9",
+      "name": "Dentro do limite?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Dentro do limite?",
+              "leftValue": "={{ $json.continuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rf09-10",
+      "name": "Reservar Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiBaseUrl + \"/api/automacao/sla/entregas/reservas\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { canal: \"Email\", limite: 1 } }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "notes": "Selecionar a credencial Header Auth: X-Api-Key, escopo automacao. Nunca colocar a chave no JSON."
+    },
+    {
+      "id": "rf09-11",
+      "name": "Validar reserva",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Contexto reserva').item.json;\nconst r = $input.first().json; const b = r.body;\nif (r.statusCode !== 200 || !b || !Array.isArray(b.entregas) || b.entregas.length > 1 ||\n    !Number.isInteger(b.processadas) || b.processadas < 0 || b.processadas > 1 ||\n    !Number.isInteger(b.canceladas) || b.canceladas < 0 || b.canceladas > 1 ||\n    b.entregas.length + b.canceladas !== b.processadas) throw new Error('RF09_RESPOSTA_RESERVA');\nif (b.entregas.some(e => !e || e.canal !== 'Email')) throw new Error('RF09_CANAL_INVALIDO');\nreturn [{json: {...c, reservas: c.reservas + 1, continuar: b.processadas > 0,\n  temEntrega: b.entregas.length === 1, entrega: b.entregas[0] ?? null}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-12",
+      "name": "Tem entrega?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Tem entrega?",
+              "leftValue": "={{ $json.temEntrega }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rf09-13",
+      "name": "Foram processadas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Foram processadas?",
+              "leftValue": "={{ $json.continuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rf09-14",
+      "name": "Preparar email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json; const e = c.entrega;\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!e || !uuid.test(e.entregaId) || !uuid.test(e.tokenReserva) ||\n    typeof e.codigoPublico !== 'string' || !e.codigoPublico || e.codigoPublico.length > 80 || /[\\r\\n]/.test(e.codigoPublico) ||\n    !['Resposta', 'Resolucao'].includes(e.dimensao) || !['Preventivo', 'Estouro'].includes(e.nivel) ||\n    !Number.isFinite(Date.parse(e.prazo)) || !Number.isInteger(e.destinatario?.id) || e.destinatario.id <= 0)\n  throw new Error('RF09_ENTREGA_INVALIDA');\n// Esta comparacao e exclusivamente da reserva tecnica, nunca do prazo de SLA.\nif (!Number.isFinite(Date.parse(e.reservadaAte)) || Date.parse(e.reservadaAte) - Date.now() < 60000)\n  throw new Error('RF09_RESERVA_SEM_TEMPO');\nconst email = e.destinatario.email;\nconst enviar = typeof email === 'string' && /^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/.test(email);\nconst dimensao = e.dimensao === 'Resposta' ? 'resposta' : 'resolução';\nconst nivel = e.nivel === 'Preventivo' ? 'proximidade do vencimento' : 'estouro de prazo';\nconst link = c.portalBaseUrl + '/chamados/' + encodeURIComponent(e.codigoPublico);\nconst assunto = 'SupportAtos | SLA de ' + dimensao + ': ' + nivel + ' | ' + e.codigoPublico;\nconst mensagem = 'Olá,\\n\\nO SupportAtos registrou um alerta de ' + nivel + ' do SLA de ' + dimensao +\n  ' para o chamado ' + e.codigoPublico + '.\\n\\nPrazo (UTC): ' + new Date(e.prazo).toISOString() +\n  '\\nAcesse o chamado: ' + link + '\\n\\nConsulte no painel a situação atual do atendimento.';\nreturn [{json: {...c, enviar, assunto, mensagem}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-15",
+      "name": "Destinatario valido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Destinatario valido?",
+              "leftValue": "={{ $json.enviar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "rf09-16",
+      "name": "Enviar SMTP",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3080,
+        20
+      ],
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "={{ $json.remetente }}",
+        "toEmail": "={{ $json.entrega.destinatario.email }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.mensagem }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "notes": "Selecionar credencial SMTP. Sem CC/BCC e sem retry de envio pelo n8n."
+    },
+    {
+      "id": "rf09-17",
+      "name": "Resultado sucesso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        20
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Preparar email').item.json; const r = $input.first().json;\nconst email = c.entrega.destinatario.email.toLowerCase();\nconst aceito = Array.isArray(r.accepted) && r.accepted.some(v => typeof v === 'string' && v.toLowerCase() === email)\n  && (!Array.isArray(r.rejected) || r.rejected.length === 0);\nreturn [{json: {...c, resultado: aceito ? 'Sucesso' : 'Falha'}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-18",
+      "name": "Resultado falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// Nao propagar nem registrar a mensagem do provedor, que pode conter dados pessoais.\nconst c = $('Preparar email').item.json;\nreturn [{json: {...c, resultado: 'Falha'}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-19",
+      "name": "Contexto confirmacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        120
+      ],
+      "parameters": {
+        "jsCode": "return [{json: $input.first().json, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-20",
+      "name": "Confirmar resultado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3740,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiBaseUrl + \"/api/automacao/sla/entregas/resultados\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { resultados: [{ entregaId: $json.entrega.entregaId, tokenReserva: $json.entrega.tokenReserva, resultado: $json.resultado }] } }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "notes": "Selecionar a credencial Header Auth: X-Api-Key, escopo automacao. Nunca colocar a chave no JSON."
+    },
+    {
+      "id": "rf09-21",
+      "name": "Validar confirmacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Contexto confirmacao').item.json; const r = $input.first().json;\n// Full response conserva o array dentro de body; HTTP 200 sozinho nao atesta o resultado.\nif (r.statusCode !== 200 || !Array.isArray(r.body) || r.body.length !== 1 ||\n    r.body[0].entregaId !== c.entrega.entregaId || r.body[0].aceito !== true)\n  throw new Error('RF09_CONFIRMACAO_NAO_ACEITA');\nconst {entrega, assunto, mensagem, enviar, resultado, ...estado} = c;\nreturn [{json: {...estado, sucessos: c.sucessos + (resultado === 'Sucesso' ? 1 : 0),\n  falhas: c.falhas + (resultado === 'Falha' ? 1 : 0)}, pairedItem: 0}];"
+      }
+    },
+    {
+      "id": "rf09-22",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{json: {reservas: c.reservas, sucessos: c.sucessos, falhas: c.falhas}, pairedItem: 0}];"
+      }
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execucao controlada": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar": {
+      "main": [
+        [
+          {
+            "node": "Validar configuracao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar configuracao": {
+      "main": [
+        [
+          {
+            "node": "Contexto avaliacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto avaliacao": {
+      "main": [
+        [
+          {
+            "node": "Avaliar SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar SLA": {
+      "main": [
+        [
+          {
+            "node": "Validar avaliacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar avaliacao": {
+      "main": [
+        [
+          {
+            "node": "Mais chamados?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mais chamados?": {
+      "main": [
+        [
+          {
+            "node": "Contexto avaliacao",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contexto reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto reserva": {
+      "main": [
+        [
+          {
+            "node": "Dentro do limite?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dentro do limite?": {
+      "main": [
+        [
+          {
+            "node": "Reservar Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservar Email": {
+      "main": [
+        [
+          {
+            "node": "Validar reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar reserva": {
+      "main": [
+        [
+          {
+            "node": "Tem entrega?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem entrega?": {
+      "main": [
+        [
+          {
+            "node": "Preparar email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Foram processadas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Foram processadas?": {
+      "main": [
+        [
+          {
+            "node": "Contexto reserva",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar email": {
+      "main": [
+        [
+          {
+            "node": "Destinatario valido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Destinatario valido?": {
+      "main": [
+        [
+          {
+            "node": "Enviar SMTP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar SMTP": {
+      "main": [
+        [
+          {
+            "node": "Resultado sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado sucesso": {
+      "main": [
+        [
+          {
+            "node": "Contexto confirmacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado falha": {
+      "main": [
+        [
+          {
+            "node": "Contexto confirmacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto confirmacao": {
+      "main": [
+        [
+          {
+            "node": "Confirmar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar resultado": {
+      "main": [
+        [
+          {
+            "node": "Validar confirmacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar confirmacao": {
+      "main": [
+        [
+          {
+            "node": "Contexto reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 120,
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

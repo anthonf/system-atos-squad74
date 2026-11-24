@@ -1,0 +1,27 @@
+# Homologacao autorizada: banco novo e volume exclusivo, sem recursos do banco oficial.
+# Banco novo e descartavel; nunca monta backend_supportatos-db-data nem restaura dados reais.
+services:
+  postgres-hml:
+    profiles: [database]
+    image: postgres:17
+    restart: "no"
+    environment:
+      POSTGRES_DB: supportatos_rf09_hml
+      POSTGRES_USER: rf09_hml
+      POSTGRES_PASSWORD_FILE: /run/secrets/rf09_db_password
+    secrets: [rf09_db_password]
+    volumes:
+      - rf09_pg_data:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:15432:5432
+    networks: [access]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U rf09_hml -d supportatos_rf09_hml"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+secrets:
+  rf09_db_password:
+    file: ${RF09_HML_DB_PASSWORD_FILE:?Defina um arquivo privado fora do Git depois da aprovacao}
+volumes:
+  rf09_pg_data:

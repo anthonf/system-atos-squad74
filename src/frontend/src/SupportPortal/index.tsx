@@ -67,12 +67,8 @@ export default function SupportPortal() {
     carregarChamados,
     mobileNavOpen,
     setMobileNavOpen,
-    notifications,
     showNewTicket,
     setShowNewTicket,
-    unreadCount,
-    markAllRead,
-    markOneRead,
     updateTicket,
     createTicket,
     login,
@@ -109,8 +105,8 @@ export default function SupportPortal() {
             />
             <Box sx={{ flex: 1, minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
               <TopBar
-                session={session} themeMode={themeMode} notifications={notifications} unreadCount={unreadCount}
-                onOpenNav={() => setMobileNavOpen(true)} onMarkAllRead={markAllRead} onMarkOneRead={markOneRead}
+                session={session} themeMode={themeMode}
+                onOpenNav={() => setMobileNavOpen(true)}
               />
               <Box component="main" id="main-content" ref={mainRef} tabIndex={-1}
                 sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 2.5, md: 5 }, py: { xs: 2.5, md: 4 }, outline: 'none', overflowWrap: 'break-word' }}>

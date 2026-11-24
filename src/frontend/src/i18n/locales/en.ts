@@ -84,6 +84,10 @@ const en: Locale = {
     context: { agente: 'Support team', supervisor: 'Supervisor', admin: 'Administration' },
   },
   notifications: {
+    history: 'Recorded SLA alerts', near: 'Approaching deadline', breached: 'Breached',
+    deadline: 'Deadline: {{date}}', recorded: 'Recorded at {{date}}', cancelled: 'Cancelled historical alert',
+    loadError: 'Unable to update notifications. Try again.',
+    previous: 'Previous', next: 'Next', page: '{{page}} of {{total}}',
     title: 'Notifications', markAll: 'Mark all as read', empty: 'No notifications.',
     ticketRegistered: 'Ticket {{id}} registered successfully.', now: 'now',
   },

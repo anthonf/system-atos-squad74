@@ -3,6 +3,7 @@ import {
   chamadoDtoParaTicket,
   criarChamado,
   listarChamados,
+  listarNotificacoesSla, contarNotificacoesSla, marcarNotificacaoSlaLida, marcarTodasNotificacoesSlaLidas,
   responderChamado,
   statusDtoParaKey,
   type ApuracaoSlaDto,
@@ -67,6 +68,21 @@ beforeEach(() => {
 });
 
 describe('cliente da API', () => {
+  it('notificacoes usam JWT e rotas do proprio usuario, sem escolher destinatario', async () => {
+    vi.mocked(send).mockResolvedValueOnce(json({ itens: [], pagina: 2, tamanho: 20, total: 0, naoLidas: 0 }))
+      .mockResolvedValueOnce(json({ naoLidas: 0 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await listarNotificacoesSla(2); await contarNotificacoesSla();
+    await marcarNotificacaoSlaLida('id/seguro'); await marcarTodasNotificacoesSlaLidas();
+    expect(vi.mocked(send).mock.calls.map(c => c[0])).toEqual([
+      '/api/notificacoes/sla?pagina=2&tamanho=20', '/api/notificacoes/sla/nao-lidas/contagem',
+      '/api/notificacoes/sla/id%2Fseguro/leitura', '/api/notificacoes/sla/leituras',
+    ]);
+    for (const [, options] of vi.mocked(send).mock.calls)
+      expect(options.headers).toEqual(expect.objectContaining({ Authorization: 'Bearer token-de-teste' }));
+    expect(vi.mocked(send).mock.calls[2][1].method).toBe('PUT');
+  });
   it('envia respostas públicas pelo contrato existente com autenticação', async () => {
     vi.mocked(send).mockResolvedValue(json(interacoes[0], 201));
     await responderChamado('AC/7', 'Resposta do cliente', 'Publica');

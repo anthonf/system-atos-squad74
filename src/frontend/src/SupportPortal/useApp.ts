@@ -5,11 +5,11 @@ import { chamadoDtoParaTicket, consultarChamado, listarChamados } from '../api';
 import { getAuthState, getAuthEpoch, getTokenVersion, logout as logoutSession, restoreSession, subscribeAuth } from '../auth';
 import { usePeriodicRevalidation } from '../hooks/usePeriodicRevalidation';
 import type { Lang } from '../i18n';
-import i18n, { LANGS } from '../i18n';
+import { LANGS } from '../i18n';
 import { notifyApiError } from '../notify';
 import { ApiError } from '../http';
 import { buildTheme } from '../theme';
-import type { AppNotification, Session, ThemeMode, Ticket } from '../types';
+import type { Session, ThemeMode, Ticket } from '../types';
 
 export interface TicketDetailRouteProps {
   tickets: Ticket[];
@@ -39,9 +39,7 @@ export function useApp() {
   const [ticketsLoading, setTicketsLoading] = useState(true);
   const [ticketsError, setTicketsError] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [showNewTicket, setShowNewTicket] = useState(false);
-  const unreadCount = notifications.filter((n) => !n.lida).length;
 
   const carregarSeq = useRef(0);
 
@@ -89,15 +87,12 @@ export function useApp() {
   const revalidarChamados = useCallback((signal: AbortSignal) => carregarChamados(true, signal), [carregarChamados]);
   usePeriodicRevalidation(revalidarChamados, Boolean(session) && revalidarLista);
 
-  const markAllRead = () => setNotifications((prev) => prev.map((n) => ({ ...n, lida: true })));
-  const markOneRead = (id: number) => setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, lida: true } : n)));
 
   const updateTicket = useCallback((updated: Ticket) => setTickets((prev) => prev.some((t) => t.id === updated.id)
     ? prev.map((t) => (t.id === updated.id ? updated : t))
     : [...prev, updated]), []);
   const createTicket = (t: Ticket) => {
     setTickets((prev) => [t, ...prev]);
-    setNotifications((prev) => [{ id: Date.now(), texto: i18n.t('notifications.ticketRegistered', { id: t.id }), data: i18n.t('notifications.now'), lida: false }, ...prev]);
     setShowNewTicket(false);
   };
   const login = (_session: Session) => {
@@ -133,12 +128,8 @@ export function useApp() {
     carregarChamados,
     mobileNavOpen,
     setMobileNavOpen,
-    notifications,
     showNewTicket,
     setShowNewTicket,
-    unreadCount,
-    markAllRead,
-    markOneRead,
     updateTicket,
     createTicket,
     login,

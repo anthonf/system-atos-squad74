@@ -102,10 +102,3 @@ export interface Session {
   empresa: string | null;
   email?: string;
 }
-
-export interface AppNotification {
-  id: number;
-  texto: string;
-  data: string;
-  lida: boolean;
-}

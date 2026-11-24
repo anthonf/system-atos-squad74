@@ -9,6 +9,32 @@ import type {
 
 export const TITULO_MAX = 200;
 
+export interface NotificacaoSlaDto {
+  id: string;
+  codigoPublico: string;
+  dimensao: 'Resposta' | 'Resolucao';
+  nivel: 'Preventivo' | 'Estouro';
+  prazo: string;
+  criadoEm: string;
+  lidaEm: string | null;
+  cancelada: boolean;
+}
+export interface PaginaNotificacoesSlaDto {
+  itens: NotificacaoSlaDto[];
+  pagina: number;
+  tamanho: number;
+  total: number;
+  naoLidas: number;
+}
+export const listarNotificacoesSla = (pagina = 1, { signal }: { signal?: AbortSignal } = {}) =>
+  request<PaginaNotificacoesSlaDto>(`/api/notificacoes/sla?pagina=${pagina}&tamanho=20`, { signal });
+export const contarNotificacoesSla = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<{ naoLidas: number }>('/api/notificacoes/sla/nao-lidas/contagem', { signal });
+export const marcarNotificacaoSlaLida = (id: string, { signal }: { signal?: AbortSignal } = {}) =>
+  request<void>(`/api/notificacoes/sla/${encodeURIComponent(id)}/leitura`, { method: 'PUT', signal });
+export const marcarTodasNotificacoesSlaLidas = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<void>('/api/notificacoes/sla/leituras', { method: 'PUT', signal });
+
 /* ---------------------------------------------------------------------- */
 /* Contratos da API (espelham os DTOs do backend)                          */
 /* ---------------------------------------------------------------------- */

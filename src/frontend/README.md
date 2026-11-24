@@ -205,13 +205,18 @@ O código ainda tem os ramos da visão de cliente (`role === 'cliente'`), mas ne
 - **Testes:** front — `npm test` (`src/components/NewTicketModal.test.tsx`, `src/auth.test.ts`); backend — `dotnet test`
   (`CriarChamadoUseCaseTests` e `SupportAtosApiTests.CriarChamado_SemTitulo_DeveRetornar400IndicandoOCampoTitulo`).
 
+## Central de notificações de SLA
+
+Notificações de SLA e leitura são persistidas pelo backend. O sino é exclusivo da equipe,
+consulta `/api/notificacoes/sla` com JWT e atualiza a cada 60 segundos enquanto a página está visível.
+`SlaNotifications` e `useSlaNotifications` cuidam de paginação, leitura confirmada pela API,
+navegação e proteção contra respostas de sessões anteriores. A leitura não conclui e-mails.
+
 ## O que ainda é só interface
 
 - "Esqueci minha senha" e "Exportar" são visuais. "Atualizar" recarrega a fila/detalhe da API. "Lembrar acesso" fica marcado e desabilitado:
   a duração do acesso persistente é definida pelo cookie do backend, sem armazenamento de senha no navegador.
 - Seleção de colunas persistida (`<ColumnSelector/>` do template de tela) não foi feita.
-- Notificações e leitura vivem no estado local; numa integração real viriam do webhook
-  de eventos (seção 2.3 do termo).
 
 ### Organização das quatro telas (issue #38)
 
