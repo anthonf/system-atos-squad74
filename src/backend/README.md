@@ -40,6 +40,15 @@ dotnet run --project src/SupportAtos.Api --launch-profile https
 
 Swagger: `https://localhost:7099/swagger`. `/health` verifica somente o host. Não encerrar todos os processos dotnet para liberar uma porta; identificar a instância específica.
 
+## Anexos (RF11)
+
+Upload e download usam JWT (política `PortalOuEquipe`):
+
+- `POST /api/chamados/{codigoPublico}/anexos` — `multipart/form-data` com `arquivos` (1 a 5 por envio) e `interacaoId` opcional; responde `201` com `AnexoDto[]`.
+- `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` — stream com `Content-Disposition: attachment`, `Cache-Control: private, no-store`. Cliente não recebe anexo de nota interna nem de outro grupo.
+
+A seção `Anexos` em `appsettings.json` define limites por arquivo (10 MB), por envio (5 arquivos/25 MB) e por chamado (20 arquivos/50 MB), extensões permitidas e diretório de armazenamento. O MIME é derivado da extensão no servidor; o `Content-Type` enviado pelo cliente é ignorado. Em Docker, defina `Anexos__DiretorioRaiz` como volume persistente. O antivírus usa implementação nula por padrão; substituir `IAntivirusScanner` por um adaptador ClamAV em produção. Rate limit: 20 envios/minuto por usuário (fallback IP).
+
 Primeiro Admin: usar o comando interativo de [autenticação — fase 3](../../docs/autenticacao-fase3.md) após migrations autorizadas. Preservar credenciais e marcador existentes.
 
 ## Testes sem banco

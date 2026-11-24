@@ -5,6 +5,7 @@ using SupportAtos.Application.Abstractions;
 using SupportAtos.Application.Ports;
 using SupportAtos.Infrastructure.Persistence;
 using SupportAtos.Infrastructure.Repositories;
+using SupportAtos.Infrastructure.Storage;
 using SupportAtos.Infrastructure.Webhooks;
 
 namespace SupportAtos.Infrastructure;
@@ -29,6 +30,9 @@ public static class DependencyInjection
         services.AddScoped<IChamadoRepository, ChamadoRepository>();
         services.AddScoped<ISlaCategoriaRepository, SlaCategoriaRepository>();
         services.AddScoped<IProvisionamentoAuditRepository, ProvisionamentoAuditRepository>();
+        services.AddScoped<IAnexoRepository, AnexoRepository>();
+        services.AddScoped<ILogAuditoriaRepository, LogAuditoriaRepository>();
+        services.AddSingleton<IArmazenamentoArquivos, ArmazenamentoArquivosLocal>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUniqueConstraintViolationDetector, NpgsqlUniqueViolationDetector>();
 

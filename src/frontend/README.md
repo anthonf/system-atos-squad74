@@ -71,6 +71,16 @@ Todas as requisições de chamado passam por `request()` em `src/api.ts` (JWT em
 
 `chamadoDtoParaTicket()` converte os DTOs para o modelo das telas: converte datas com `parseApiDate`, calcula SLA em horas a partir de `criadoEm`/`slaPrazo`, separa `Publica` em mensagens e `NotaInterna` em notas e preenche `usuarioNome`, `grupoEmpresaNome` e `agenteNome`. O stepper mantém as quatro etapas (`Aberto → Em andamento → Resolvido → Fechado`); `Aguardando cliente` aparece no status e no aviso de prazo, mas não é etapa. Chamado `Fechado` desabilita formulários e ações.
 
+### Anexos
+
+O modal de abertura e os formulários da equipe no detalhe usam `AttachmentPicker` (`src/components/AttachmentPicker.tsx`) e `src/attachments.ts` para validar extensão, tamanho, quantidade, total e duplicidade antes do envio. `enviarAnexos()` em `src/api.ts` monta o `FormData` e envia por `XMLHttpRequest` (`src/upload.ts`), mantendo JWT em memória, renovação única em 401 e progresso opcional; `baixarAnexo()` obtém o blob autenticado e dispara o download com o nome do DTO.
+
+- `POST /api/chamados/{codigoPublico}/anexos` — envio no modal após criar o chamado ou junto da resposta/nota da equipe (`interacaoId` retornado pela API).
+- `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` — botão de download em cada mensagem ou nota.
+- Limites no cliente: 5 arquivos e 25 MB por envio, 10 MB por arquivo, mesmas extensões permitidas no backend.
+
+Anexos de nota interna aparecem somente para a equipe (o backend responde 404 para cliente). Formatos e limites têm textos pt/en/es em `attachments.*`.
+
 Regras de permissão da API refletidas na interface: agente assume apenas chamados sem agente e não desatribui; supervisor/admin podem assumir, repassar, desatribuir e usar atribuição automática. A transição para "Aguardando cliente" é feita pelo cliente ou pelo fluxo da API; a resposta da equipe em `Aberto` vira `Em andamento` no backend.
 
 ### Validação manual da autenticação
