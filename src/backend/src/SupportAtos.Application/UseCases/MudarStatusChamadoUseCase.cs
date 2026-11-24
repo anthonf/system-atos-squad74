@@ -30,6 +30,7 @@ public class MudarStatusChamadoUseCase
     public async Task<ChamadoDto> Handle(string codigoPublico, MudarStatusInput input, CancellationToken cancellationToken = default)
     {
         var usuarioAtual = _currentUser.UsuarioAtual;
+        await using var atualizacao = await _chamadoRepository.BloquearAtualizacaoAsync(codigoPublico, cancellationToken);
         var chamado = await _chamadoRepository.GetByCodigoPublicoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
@@ -50,6 +51,7 @@ public class MudarStatusChamadoUseCase
 
         chamado.MudarStatus(input.NovoStatus, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await atualizacao.ConfirmarAsync(cancellationToken);
 
         var evento = chamado.Status switch
         {

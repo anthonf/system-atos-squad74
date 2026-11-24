@@ -35,6 +35,7 @@ public class ResponderChamadoUseCase
         }
 
         var usuarioAtual = _currentUser.UsuarioAtual;
+        await using var atualizacao = await _chamadoRepository.BloquearAtualizacaoAsync(codigoPublico, cancellationToken);
         var chamado = await _chamadoRepository.GetByCodigoPublicoComHistoricoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
@@ -68,6 +69,7 @@ public class ResponderChamadoUseCase
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await atualizacao.ConfirmarAsync(cancellationToken);
         await _webhook.EnviarAsync(WebhookEvent.De(chamado, WebhookEvent.EventoAtualizado), cancellationToken);
 
         return DtoMapper.ToDto(interacao, usuarioAtual.Nome, usuarioAtual.Papel);

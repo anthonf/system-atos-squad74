@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<MonitoramentoSlaService>();
         services.AddScoped<ControleEntregasSlaService>();
         services.AddScoped<NotificacoesSlaService>();
+        services.AddScoped<InatividadeClienteService>();
         services.AddScoped<IUserProvisioningService, UserProvisioningService>();
         services.AddScoped<CriarChamadoUseCase>();
         services.AddScoped<AbrirChamadoPortalUseCase>();

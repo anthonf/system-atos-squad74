@@ -142,6 +142,10 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddApplication();
+builder.Services.AddOptions<InatividadeClienteOptions>()
+    .Bind(builder.Configuration.GetSection(InatividadeClienteOptions.SectionName))
+    .Validate(p => p.Valida(), "InatividadeCliente exige PrazoMinutos entre 1 e 525600 e Acao=Fechar; escalonamento nao possui mecanismo implementado.")
+    .ValidateOnStart();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddOptions<AuthSettings>()
     .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))

@@ -6,6 +6,8 @@ namespace SupportAtos.Application.Ports;
 
 public interface IChamadoRepository
 {
+    Task<IAtualizacaoChamado> BloquearAtualizacaoAsync(string codigoPublico, CancellationToken cancellationToken = default);
+
     Task<Chamado?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
     Task<Chamado?> GetByCodigoPublicoAsync(string codigoPublico, CancellationToken cancellationToken = default);

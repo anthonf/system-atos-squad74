@@ -146,6 +146,13 @@ public class FakeSlaCategoriaRepository : ISlaCategoriaRepository
 
 public class FakeChamadoRepository : IChamadoRepository
 {
+    public Task<IAtualizacaoChamado> BloquearAtualizacaoAsync(string codigoPublico, CancellationToken cancellationToken = default)
+        => Task.FromResult<IAtualizacaoChamado>(new AtualizacaoFake());
+    private sealed class AtualizacaoFake : IAtualizacaoChamado
+    {
+        public Task ConfirmarAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
     public Task<IReadOnlyDictionary<int, DTOs.EvidenciasSla>> ObterEvidenciasSlaAsync(
         IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyDictionary<int, DTOs.EvidenciasSla>>(_chamados.Where(c => chamadoIds.Contains(c.Id))

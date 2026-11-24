@@ -16,6 +16,18 @@ public class ChamadoRepository : IChamadoRepository
         _context = context;
     }
 
+    public async Task<IAtualizacaoChamado> BloquearAtualizacaoAsync(string codigoPublico, CancellationToken cancellationToken = default)
+    {
+        var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
+        try
+        {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM chamado WHERE codigo_publico = {codigoPublico} FOR UPDATE", cancellationToken);
+            return new AtualizacaoChamado(transaction);
+        }
+        catch { await transaction.DisposeAsync(); throw; }
+    }
+
     public Task<Chamado?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => _context.Chamados.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
