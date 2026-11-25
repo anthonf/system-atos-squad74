@@ -1,6 +1,12 @@
 import type { Locale } from './pt';
 
 const es: Locale = {
+  grid: {
+    rowsPerPage: 'Filas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
+    pagination: { first: 'Primera página', previous: 'Página anterior', next: 'Página siguiente', last: 'Última página' },
+    selectAll: 'Seleccionar todos de esta página', selectRow: 'Seleccionar fila {{id}}', actions: 'Acciones', removeFilter: 'Quitar filtro {{name}}',
+  },
+  columns: { button: 'Columnas', title: 'Columnas visibles', restore: 'Restaurar estándar' },
   slaAdmin: {
     "title": "Configuración de SLA",
     "create": "Nueva regla",
@@ -108,6 +114,9 @@ const es: Locale = {
     secure: 'Sus datos se envían solo para activar el acceso.',
   },
   nav: {
+    services: 'SERVICIOS',
+    groups: { support: 'Soporte', admin: 'Administrativo' },
+    userMenu: 'Menú del usuario {{name}}',
     queue: 'Cola de atención', myTickets: 'Mis tickets', reports: 'Informes', users: 'Registro de usuarios',
     secure: 'Entorno seguro', themeDark: 'Tema oscuro', themeLight: 'Tema claro', logout: 'Salir',
     closeMenu: 'Cerrar menú', openMenu: 'Abrir menú', breadcrumbRoot: 'Centro de atención',
@@ -124,6 +133,8 @@ const es: Locale = {
     ticketRegistered: 'Ticket {{id}} registrado con éxito.', now: 'ahora',
   },
   tickets: {
+    applyFilters: 'Aplicar',
+    exported: '{{n}} tickets exportados.',
     eyebrowClient: 'Centro de atención', eyebrowTeam: 'Operación de soporte',
     titleClient: 'Mis tickets', titleTeam: 'Cola de atención',
     subtitleClient: 'Siga el avance, el SLA y las actualizaciones de sus tickets.',
@@ -145,6 +156,7 @@ const es: Locale = {
     pagination: { first: 'Primera página', previous: 'Página anterior', next: 'Página siguiente', last: 'Última página' },
     clearFilters: 'Limpiar filtros',
     table: {
+      opened: 'Abierto el',
       label: 'Tickets', ticket: 'Ticket', categoryProduct: 'Categoría y producto', company: 'Empresa',
       priority: 'Prioridad', agent: 'Agente', status: 'Estado', noAgent: 'Sin agente',
     },
@@ -219,6 +231,8 @@ const es: Locale = {
     violatedTitle: 'Tickets con SLA incumplido', noViolated: 'Ningún incumplimiento de SLA registrado.',
   },
   users: {
+    searchPlaceholder: 'Buscar por nombre o correo',
+    searchAria: 'Buscar usuarios',
     eyebrow: 'Administración', title: 'Registro de empleados',
     subtitle: 'Registre empleados internos y defina el perfil de acceso de cada persona.',
     newUser: 'Nuevo empleado', name: 'Nombre completo', email: 'Correo electrónico',

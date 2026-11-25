@@ -100,13 +100,12 @@ export default function SupportPortal() {
               {tr('a11y.skipToContent')}
             </Box>
             <Sidebar
-              session={session} onLogout={logout}
-              themeMode={themeMode} setThemeMode={setThemeMode}
+              session={session}
               mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)}
             />
             <Box sx={{ flex: 1, minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
               <TopBar
-                session={session} themeMode={themeMode}
+                session={session} themeMode={themeMode} setThemeMode={setThemeMode} onLogout={logout}
                 onOpenNav={() => setMobileNavOpen(true)}
               />
               <Box component="main" id="main-content" ref={mainRef} tabIndex={-1}
