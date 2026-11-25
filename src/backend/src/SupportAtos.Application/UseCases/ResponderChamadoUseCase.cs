@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -39,17 +40,11 @@ public class ResponderChamadoUseCase
         var chamado = await _chamadoRepository.GetByCodigoPublicoComHistoricoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
-        if (usuarioAtual.Papel == PapelUsuario.Cliente)
-        {
-            if (chamado.GrupoEmpresaId != usuarioAtual.GrupoEmpresaIdInterno!.Value)
-            {
-                throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-            }
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuarioAtual, codigoPublico);
 
-            if (input.Tipo == TipoInteracao.NotaInterna)
-            {
-                throw new ForbiddenException("Clientes não podem criar notas internas.");
-            }
+        if (usuarioAtual.Papel == PapelUsuario.Cliente && input.Tipo == TipoInteracao.NotaInterna)
+        {
+            throw new ForbiddenException("Clientes não podem criar notas internas.");
         }
 
         if (chamado.Status == StatusChamado.Fechado)

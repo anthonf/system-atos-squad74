@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -34,13 +35,10 @@ public class MudarStatusChamadoUseCase
         var chamado = await _chamadoRepository.GetByCodigoPublicoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuarioAtual, codigoPublico);
+
         if (usuarioAtual.Papel == PapelUsuario.Cliente)
         {
-            if (chamado.GrupoEmpresaId != usuarioAtual.GrupoEmpresaIdInterno!.Value)
-            {
-                throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-            }
-
             // Cliente só pode reabrir um resolvido; demais transições são da equipe.
             var reabertura = chamado.Status == StatusChamado.Resolvido && input.NovoStatus == StatusChamado.Aberto;
             if (!reabertura)

@@ -266,6 +266,7 @@ public sealed class InatividadeClienteTests(QaPostgres postgres)
                 var ticket = Chamado.Criar("SA-INATIVO", Cliente, group.Id, sla, "QA", "Inatividade", "Sintetico");
                 // Microsegundos sao a precisao do timestamp PostgreSQL.
                 Entrada = new DateTime(DateTime.UtcNow.Ticks / 10 * 10, DateTimeKind.Utc);
+                ticket.AtribuirAgente(Agente, Entrada);
                 ticket.MudarStatus(StatusChamado.AguardandoCliente, Entrada, Agente); db.Add(ticket); await db.SaveChangesAsync();
                 SlaPrazo = (await db.Chamados.AsNoTracking().SingleAsync()).SlaPrazo;
                 Clock.Now = Entrada.AddMinutes(60);

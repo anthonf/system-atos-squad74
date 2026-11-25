@@ -1,6 +1,7 @@
 using SupportAtos.Application.Abstractions;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -33,10 +34,7 @@ public class BaixarAnexoUseCase
         var chamado = await _chamadoRepository.GetByCodigoPublicoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
-        if (usuario.Papel == PapelUsuario.Cliente && chamado.GrupoEmpresaId != usuario.GrupoEmpresaIdInterno)
-        {
-            throw new NotFoundException($"Anexo '{anexoId}' não encontrado.");
-        }
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuario, codigoPublico);
 
         var anexo = await _anexoRepository.ObterAsync(anexoId, chamado.Id, cancellationToken)
             ?? throw new NotFoundException($"Anexo '{anexoId}' não encontrado.");

@@ -15,6 +15,8 @@ public class MudarStatusChamadoUseCaseTests
     {
         var chamado = Chamado.Criar("SA-AUD", 1, 1, SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 60, 480), "Portal", "Login", "Auditoria");
         chamado.SetIdForTest(1);
+        // Atribuído ao agente padrão dos cenários de equipe.
+        chamado.AtribuirAgente(2, DateTime.UtcNow);
         return chamado;
     }
 

@@ -16,6 +16,7 @@ public class BaixarAnexoUseCaseTests
     {
         public required BaixarAnexoUseCase UseCase { get; init; }
         public required Anexo Anexo { get; init; }
+        public required Chamado Chamado { get; init; }
         public required FakeArmazenamentoArquivos Armazenamento { get; init; }
     }
 
@@ -28,6 +29,10 @@ public class BaixarAnexoUseCaseTests
         var sla = SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4);
         var chamado = Chamado.Criar("SA-000000002", 10, grupoChamado, sla, "Portal", "Login", "Título");
         chamado.SetIdForTest(100);
+        if (papel == PapelUsuario.Agente)
+        {
+            chamado.AtribuirAgente(10, DateTime.UtcNow);
+        }
         var interacao = chamado.AdicionarInteracao(10, tipoInteracao, "Mensagem", DateTime.UtcNow, respostaPublicaEquipeSla: false);
         interacao.SetIdForTest(200);
 
@@ -49,6 +54,7 @@ public class BaixarAnexoUseCaseTests
             UseCase = new BaixarAnexoUseCase(
                 new FakeCurrentUser { Usuario = usuario }, chamados, anexos, armazenamento),
             Anexo = anexo,
+            Chamado = chamado,
             Armazenamento = armazenamento
         };
     }
@@ -64,6 +70,15 @@ public class BaixarAnexoUseCaseTests
         Assert.Equal(Conteudo, copia.ToArray());
         Assert.Equal("arquivo.png", nome);
         Assert.Equal("image/png", mime);
+    }
+
+    [Fact]
+    public async Task AgenteDeOutroChamadoNaoBaixa()
+    {
+        var ctx = CriarContexto(PapelUsuario.Agente);
+        ctx.Chamado.AtribuirAgente(999, DateTime.UtcNow);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => ctx.UseCase.Handle("SA-000000002", ctx.Anexo.Id));
     }
 
     [Fact]

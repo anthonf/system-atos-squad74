@@ -193,6 +193,10 @@ public class CalculadorSlaTests
     public async Task UseCase_ClassificaInteracaoNoEnvio(PapelUsuario papel)
     {
         var c = Novo();
+        if (papel == PapelUsuario.Agente)
+        {
+            c.AtribuirAgente(1, DateTime.UtcNow);
+        }
         var repo = new FakeChamadoRepository();
         await repo.AddAsync(c);
         var user = new FakeCurrentUser { Usuario = FakeCurrentUser.ContextoPadrao with { Papel = papel } };

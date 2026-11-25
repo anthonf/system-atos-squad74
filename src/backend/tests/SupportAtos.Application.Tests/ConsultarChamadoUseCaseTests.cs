@@ -33,6 +33,9 @@ public class ConsultarChamadoUseCaseTests
         nota.SetForTest(nameof(Interacao.Usuario), agente);
         chamado.SetForTest(nameof(Chamado.Usuario), cliente);
 
+        // Chamado atribuído ao agente usado nos cenários de equipe.
+        chamado.AtribuirAgente(2, DateTime.UtcNow);
+
         var repositorio = new FakeChamadoRepository();
         await repositorio.AddAsync(chamado);
         return repositorio;
@@ -44,7 +47,11 @@ public class ConsultarChamadoUseCaseTests
         var repositorio = await PrepararRepositorioAsync();
         var currentUser = new FakeCurrentUser
         {
-            Usuario = FakeCurrentUser.ContextoPadrao with { Papel = PapelUsuario.Agente }
+            Usuario = FakeCurrentUser.ContextoPadrao with
+            {
+                Papel = PapelUsuario.Agente,
+                UsuarioIdInterno = 2
+            }
         };
         var useCase = new ConsultarChamadoUseCase(repositorio, currentUser);
 
