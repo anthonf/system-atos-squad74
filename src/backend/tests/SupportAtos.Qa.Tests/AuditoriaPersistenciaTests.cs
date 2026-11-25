@@ -79,7 +79,8 @@ public sealed class AuditoriaPersistenciaTests(QaPostgres postgres)
                 var repo = new ChamadoRepository(db);
                 var unit = new UnitOfWork(db);
                 // Executor inexistente provoca violacao real de FK no mesmo SaveChanges.
-                var user = new CurrentUser(int.MaxValue, 71001, PapelUsuario.Agente);
+                // Supervisor isola o teste de rollback da regra de visibilidade por agente.
+                var user = new CurrentUser(int.MaxValue, 71001, PapelUsuario.Supervisor);
                 var webhook = new Webhook();
                 if (automatica)
                     await Assert.ThrowsAsync<DbUpdateException>(() => new ResponderChamadoUseCase(user, repo, unit, webhook)

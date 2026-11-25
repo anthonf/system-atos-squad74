@@ -15,6 +15,7 @@ export interface TicketDetailRouteProps {
   tickets: Ticket[];
   session: Session;
   onUpdate: (ticket: Ticket) => void;
+  onDenied: (id: string) => void;
 }
 
 export function useApp() {
@@ -91,6 +92,7 @@ export function useApp() {
   const updateTicket = useCallback((updated: Ticket) => setTickets((prev) => prev.some((t) => t.id === updated.id)
     ? prev.map((t) => (t.id === updated.id ? updated : t))
     : [...prev, updated]), []);
+  const removeTicket = useCallback((id: string) => setTickets((prev) => prev.filter((t) => t.id !== id)), []);
   const createTicket = (t: Ticket) => {
     setTickets((prev) => [t, ...prev]);
     setShowNewTicket(false);
@@ -126,6 +128,7 @@ export function useApp() {
     ticketsLoading,
     ticketsError,
     carregarChamados,
+    removeTicket,
     mobileNavOpen,
     setMobileNavOpen,
     showNewTicket,
@@ -138,7 +141,7 @@ export function useApp() {
   };
 }
 
-export function useTicketDetailRoute({ tickets, session, onUpdate }: TicketDetailRouteProps) {
+export function useTicketDetailRoute({ tickets, session, onUpdate, onDenied }: TicketDetailRouteProps) {
   const { t: tr } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -168,15 +171,28 @@ export function useTicketDetailRoute({ tickets, session, onUpdate }: TicketDetai
       if (signal?.aborted || (err as DOMException).name === 'AbortError') return;
       if (seq !== carregarSeq.current) return;
       if (getAuthEpoch() !== epochNoInicio || getTokenVersion() !== versaoNoInicio) return;
+
+      const negado = err instanceof ApiError && (err.status === 403 || err.status === 404);
+      if (negado) {
+        // Perdeu o acesso (reatribuição, desatribuição, grupo ou remoção):
+        // descarta o chamado do estado mesmo em revalidação silenciosa para
+        // não continuar exibindo dados antigos.
+        setNotFound(true);
+        setError(false);
+        onDenied(id);
+        if (!silencioso) notifyApiError(err, tr('detail.loadError'));
+        return;
+      }
+
       if (!silencioso) {
-        setNotFound(err instanceof ApiError && err.status === 404);
-        setError(!(err instanceof ApiError && err.status === 404));
+        setNotFound(false);
+        setError(true);
         notifyApiError(err, tr('detail.loadError'));
       }
     } finally {
       if (!silencioso && seq === carregarSeq.current) setLoading(false);
     }
-  }, [id, session, onUpdate, tr]);
+  }, [id, session, onUpdate, onDenied, tr]);
 
   const recarregar = useCallback(() => carregar(), [carregar]);
   useEffect(() => {
@@ -189,7 +205,14 @@ export function useTicketDetailRoute({ tickets, session, onUpdate }: TicketDetai
   usePeriodicRevalidation(revalidarDetalhe, Boolean(id));
 
   const ticket = tickets.find((x) => x.id === id);
-  const canView = Boolean(ticket && (session.role !== 'cliente' || (session.grupoEmpresaId != null && ticket.grupoEmpresaId === session.grupoEmpresaId)));
+  // Defesa adicional de interface; a autorização efetiva é feita pela API.
+  const canView = Boolean(ticket && (
+    session.role === 'cliente'
+      ? session.grupoEmpresaId != null && ticket.grupoEmpresaId === session.grupoEmpresaId
+      : session.role === 'agente'
+        ? ticket.agenteId === session.usuarioId
+        : true
+  ));
   const backToList = () => navigate('/chamados');
   return { ticket, canView, loading, error, notFound, recarregar, backToList };
 }

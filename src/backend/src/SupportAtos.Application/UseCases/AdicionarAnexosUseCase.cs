@@ -8,6 +8,7 @@ using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Options;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Application.Validation;
 using SupportAtos.Domain.Entities;
 using SupportAtos.Domain.Enums;
@@ -72,10 +73,7 @@ public class AdicionarAnexosUseCase
         var chamado = await _chamadoRepository.GetByCodigoPublicoComHistoricoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
-        if (usuario.Papel == PapelUsuario.Cliente && chamado.GrupoEmpresaId != usuario.GrupoEmpresaIdInterno)
-        {
-            throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-        }
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuario, codigoPublico);
 
         if (chamado.Status == StatusChamado.Fechado)
         {

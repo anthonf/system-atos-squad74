@@ -28,9 +28,9 @@ const PICKER_TEXT = {
 };
 
 /** /chamados/:id — cliente só abre chamado da própria empresa; id inexistente volta para a lista. */
-function TicketDetailRoute({ tickets, session, onUpdate }: TicketDetailRouteProps) {
+function TicketDetailRoute({ tickets, session, onUpdate, onDenied }: TicketDetailRouteProps) {
   const { t: tr } = useTranslation();
-  const { ticket, canView, loading, error, notFound, recarregar, backToList } = useTicketDetailRoute({ tickets, session, onUpdate });
+  const { ticket, canView, loading, error, notFound, recarregar, backToList } = useTicketDetailRoute({ tickets, session, onUpdate, onDenied });
   if (loading) return <ViewSkeleton />;
   if (notFound || (!error && (!ticket || !canView))) return <Navigate to="/chamados" replace />;
   return (
@@ -71,6 +71,7 @@ export default function SupportPortal() {
     showNewTicket,
     setShowNewTicket,
     updateTicket,
+    removeTicket,
     createTicket,
     login,
     logout,
@@ -112,7 +113,7 @@ export default function SupportPortal() {
                 sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 2.5, md: 5 }, py: { xs: 2.5, md: 4 }, outline: 'none', overflowWrap: 'break-word' }}>
                 <Routes>
                   <Route path="/chamados" element={<TicketList tickets={tickets} loading={ticketsLoading} error={ticketsError} onRefresh={carregarChamados} role={session.role} user={session} onOpen={(id) => navigate(`/chamados/${id}`)} onNew={() => setShowNewTicket(true)} />} />
-                  <Route path="/chamados/:id" element={<TicketDetailRoute tickets={tickets} session={session} onUpdate={updateTicket} />} />
+                  <Route path="/chamados/:id" element={<TicketDetailRoute tickets={tickets} session={session} onUpdate={updateTicket} onDenied={removeTicket} />} />
                   <Route path="/relatorios" element={<Reports tickets={tickets} role={session.role} user={session} />} />
                   <Route path="/sla" element={<RoleRoute allow={['admin']} role={session.role}><SlaAdmin key={`${session.email}:${session.role}`} /></RoleRoute>} />
                   <Route path="/usuarios" element={<RoleRoute allow={['admin']} role={session.role}><UserAdmin /></RoleRoute>} />

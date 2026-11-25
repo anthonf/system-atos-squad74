@@ -121,6 +121,7 @@ public sealed class ApuracaoSlaPersistenciaTests(QaPostgres postgres)
             });
             Assert.Equal(HttpStatusCode.Created, criado.Status);
             var code = criado.Body.GetProperty("codigoPublico").GetString()!;
+            await real.AtribuirAoAgenteAsync(code);
             var consulta = await Enviar(real, client, HttpMethod.Get, $"/api/chamados/{code}");
             Assert.Equal("Pendente", consulta.Body.GetProperty("chamado").GetProperty("apuracaoSla").GetProperty("resposta").GetProperty("estado").GetString());
             Assert.Equal(201, (await real.Interact(code)).Status);
@@ -254,6 +255,7 @@ public sealed class ApuracaoSlaPersistenciaTests(QaPostgres postgres)
                     // Relogio controlado apenas de objetos novos, ainda nao persistidos, no banco descartavel.
                     var criado = DateTime.UtcNow.AddMinutes(-idadeMinutos);
                     var c = Chamado.Criar(code, 61001, 71001, sla, sla.Produto, sla.Categoria, code);
+                    c.AtribuirAgente(62001, criado);
                     db.Entry(c).Property(x => x.CriadoEm).CurrentValue = criado;
                     db.Entry(c).Property(x => x.SlaPrazoResposta).CurrentValue = criado.AddMinutes(60);
                     db.Entry(c).Property(x => x.SlaPrazo).CurrentValue = criado.AddMinutes(480);

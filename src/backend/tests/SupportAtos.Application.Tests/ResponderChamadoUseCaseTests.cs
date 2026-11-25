@@ -17,6 +17,8 @@ public class ResponderChamadoUseCaseTests
             "SA-1", 1, 1, SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4),
             "Portal", "Login", "Chamado de teste");
         chamado.SetIdForTest(1);
+        // Atribuído ao agente padrão dos cenários de equipe.
+        chamado.AtribuirAgente(2, DateTime.UtcNow);
         return chamado;
     }
 

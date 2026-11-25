@@ -378,6 +378,67 @@ public class SupportAtosApiTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
+    public async Task ChamadoAtribuido_AgenteDeOutroResponsavel_Recebe404EmDetalheEInteracao()
+    {
+        var cliente = NovoId("cliente-dono");
+        var grupo = NovoId("grupo-dono");
+        var emailCliente = $"{cliente}@atos.com";
+
+        using var criacao = await _cliente.SendAsync(Requisicao(
+            HttpMethod.Post,
+            "/api/chamados",
+            CorpoPortal(cliente, grupo, emailCliente, "Cliente Dono", "Grupo Dono"),
+            apiKey: TestTokenFactory.PortalApiKey));
+        Assert.Equal(HttpStatusCode.Created, criacao.StatusCode);
+        var codigoPublico = (await criacao.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("codigoPublico").GetString();
+
+        var codigoAgenteA = NovoId("agente-dono");
+        var codigoAgenteB = NovoId("agente-outro");
+        var emailAgenteA = $"{codigoAgenteA}@atos.com";
+        var emailAgenteB = $"{codigoAgenteB}@atos.com";
+        var (idAgenteA, _) = await SemearUsuarioAsync(
+            codigoAgenteA, emailAgenteA, "Agente Dono", PapelUsuario.Agente, grupo, "Grupo Dono");
+        await SemearUsuarioAsync(
+            codigoAgenteB, emailAgenteB, "Agente Outro", PapelUsuario.Agente, grupo, "Grupo Dono");
+
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<SupportAtosDbContext>();
+            var chamado = await db.Chamados.SingleAsync(c => c.CodigoPublico == codigoPublico);
+            chamado.AtribuirAgente(idAgenteA, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        var tokenAgenteA = TestTokenFactory.CriarToken(
+            codigoAgenteA, emailAgenteA, "Agente Dono", grupo, "Grupo Dono", "agente");
+        var tokenAgenteB = TestTokenFactory.CriarToken(
+            codigoAgenteB, emailAgenteB, "Agente Outro", grupo, "Grupo Dono", "agente");
+
+        using var consultaA = await _cliente.SendAsync(Requisicao(
+            HttpMethod.Get, $"/api/chamados/{codigoPublico}", bearer: tokenAgenteA));
+        Assert.Equal(HttpStatusCode.OK, consultaA.StatusCode);
+
+        using var consultaB = await _cliente.SendAsync(Requisicao(
+            HttpMethod.Get, $"/api/chamados/{codigoPublico}", bearer: tokenAgenteB));
+        Assert.Equal(HttpStatusCode.NotFound, consultaB.StatusCode);
+
+        using var respostaB = await _cliente.SendAsync(Requisicao(
+            HttpMethod.Post,
+            $"/api/chamados/{codigoPublico}/interacoes",
+            new { mensagem = "Tentativa indevida.", tipo = "Publica" },
+            bearer: tokenAgenteB));
+        Assert.Equal(HttpStatusCode.NotFound, respostaB.StatusCode);
+
+        using var listaB = await _cliente.SendAsync(Requisicao(
+            HttpMethod.Get, "/api/chamados", bearer: tokenAgenteB));
+        Assert.Equal(HttpStatusCode.OK, listaB.StatusCode);
+        var filaB = await listaB.Content.ReadFromJsonAsync<JsonElement[]>();
+        Assert.NotNull(filaB);
+        Assert.Empty(filaB);
+    }
+
+    [Fact]
     public async Task ConsultarChamado_ClienteNaoVeNotaInterna()
     {
         var codigoUsuario = NovoId("cliente-nota");
@@ -393,15 +454,16 @@ public class SupportAtosApiTests : IClassFixture<TestWebAppFactory>
         var codigoPublico = (await criacao.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("codigoPublico").GetString();
 
-        var tokenAgente = TestTokenFactory.CriarToken(
-            NovoId("agente-nota"), $"agente-{Guid.NewGuid():N}@atos.com", "Agente Nota",
-            NovoId("grupo-agente-nota"), "Grupo Agente", "agente");
+        // Supervisor tem visão da fila completa, independente da atribuição do chamado.
+        var tokenEquipe = TestTokenFactory.CriarToken(
+            NovoId("equipe-nota"), $"equipe-{Guid.NewGuid():N}@atos.com", "Equipe Nota",
+            NovoId("grupo-equipe-nota"), "Grupo Equipe", "supervisor");
 
         using var nota = await _cliente.SendAsync(Requisicao(
             HttpMethod.Post,
             $"/api/chamados/{codigoPublico}/interacoes",
             new { mensagem = "Nota interna da equipe.", tipo = "NotaInterna" },
-            bearer: tokenAgente));
+            bearer: tokenEquipe));
         Assert.Equal(HttpStatusCode.Created, nota.StatusCode);
 
         using var consulta = await _cliente.SendAsync(Requisicao(

@@ -84,9 +84,11 @@ public class AnexosApiTests : IClassFixture<TestWebAppFactory>
         requisicao.Headers.Add("X-Portal-Group-Id", grupoId);
     }
 
-    private static string TokenAgente() => TestTokenFactory.CriarToken(
-        NovoId("agente-anexo"), $"agente-{Guid.NewGuid():N}@atos.com", "Agente Anexo",
-        NovoId("grupo-agente-anexo"), "Grupo Agente", "agente");
+    // Supervisor enxerga a fila completa; os testes abaixo exercitam anexos da equipe,
+    // sem depender da atribuição específica do chamado a um agente.
+    private static string TokenEquipe() => TestTokenFactory.CriarToken(
+        NovoId("equipe-anexo"), $"equipe-{Guid.NewGuid():N}@atos.com", "Equipe Anexo",
+        NovoId("grupo-equipe-anexo"), "Grupo Equipe", "supervisor");
 
     [Fact]
     public async Task UploadEDownload_ClientePortal_DevemFuncionar()
@@ -122,7 +124,7 @@ public class AnexosApiTests : IClassFixture<TestWebAppFactory>
     {
         var (codigoPublico, _, _) = await CriarChamadoAsync(_cliente);
         using var upload = PostAnexo(codigoPublico, Multipart(Png));
-        upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenAgente());
+        upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenEquipe());
 
         using var resposta = await _cliente.SendAsync(upload);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
@@ -171,18 +173,18 @@ public class AnexosApiTests : IClassFixture<TestWebAppFactory>
     public async Task Download_AnexoDeNotaInterna_PorCliente_DeveRetornar404()
     {
         var (codigoPublico, usuarioId, grupoId) = await CriarChamadoAsync(_cliente);
-        var tokenAgente = TokenAgente();
+        var tokenEquipe = TokenEquipe();
 
         using var nota = new HttpRequestMessage(HttpMethod.Post, $"/api/chamados/{codigoPublico}/interacoes")
         {
             Content = JsonContent.Create(new { mensagem = "Nota interna.", tipo = "NotaInterna" })
         };
-        nota.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenAgente);
+        nota.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenEquipe);
         using var respostaNota = await _cliente.SendAsync(nota);
         Assert.Equal(HttpStatusCode.Created, respostaNota.StatusCode);
 
         using var consulta = new HttpRequestMessage(HttpMethod.Get, $"/api/chamados/{codigoPublico}");
-        consulta.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenAgente);
+        consulta.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenEquipe);
         using var respostaConsulta = await _cliente.SendAsync(consulta);
         var detalhe = await respostaConsulta.Content.ReadFromJsonAsync<JsonElement>();
         var interacoes = detalhe.GetProperty("interacoes").EnumerateArray().ToList();
@@ -190,7 +192,7 @@ public class AnexosApiTests : IClassFixture<TestWebAppFactory>
             .GetProperty("id").GetInt32();
 
         using var upload = PostAnexo(codigoPublico, Multipart(Png, interacaoId: notaId));
-        upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenAgente);
+        upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenEquipe);
         using var respostaUpload = await _cliente.SendAsync(upload);
         Assert.Equal(HttpStatusCode.Created, respostaUpload.StatusCode);
         var anexos = await respostaUpload.Content.ReadFromJsonAsync<JsonElement>();

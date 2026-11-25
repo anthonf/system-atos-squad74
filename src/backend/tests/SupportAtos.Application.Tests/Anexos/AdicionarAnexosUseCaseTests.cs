@@ -44,6 +44,10 @@ public class AdicionarAnexosUseCaseTests
         sla.SetIdForTest(1);
         var chamado = Chamado.Criar("SA-000000001", usuarioId, grupoChamado, sla, "Portal", "Login", "Título", "descrição");
         chamado.SetIdForTest(100);
+        if (papel == PapelUsuario.Agente)
+        {
+            chamado.AtribuirAgente(usuarioId, DateTime.UtcNow);
+        }
         var interacao = chamado.AdicionarInteracao(usuarioId, TipoInteracao.Publica, "Mensagem inicial", DateTime.UtcNow, respostaPublicaEquipeSla: false);
         interacao.SetIdForTest(200);
 
@@ -100,6 +104,16 @@ public class AdicionarAnexosUseCaseTests
     public async Task ClienteDeOutroGrupo_DeveRetornarNotFound()
     {
         var ctx = CriarContexto(grupoChamado: 1, grupoUsuario: 2);
+        await Assert.ThrowsAsync<NotFoundException>(() => Enviar(ctx, Arquivo("a.png", ConteudoPng())));
+        Assert.Empty(ctx.Armazenamento.Arquivos);
+    }
+
+    [Fact]
+    public async Task AgenteDeOutroChamado_NaoPodeAnexar()
+    {
+        var ctx = CriarContexto(papel: PapelUsuario.Agente, usuarioId: 99);
+        ctx.Chamado.AtribuirAgente(123, DateTime.UtcNow);
+
         await Assert.ThrowsAsync<NotFoundException>(() => Enviar(ctx, Arquivo("a.png", ConteudoPng())));
         Assert.Empty(ctx.Armazenamento.Arquivos);
     }
