@@ -21,7 +21,7 @@ async function run(name, json, history = {}) {
 }
 
 test('JSON reproduzivel, desativado, sem credenciais/pinData e sem salvar execucoes', async () => {
-  assert.equal(await readFile(new URL('../supportatos-sla-email.workflow.json', import.meta.url), 'utf8'), JSON.stringify(workflow, null, 2) + '\n');
+  assert.equal((await readFile(new URL('../supportatos-sla-email.workflow.json', import.meta.url), 'utf8')).replace(/\r\n/g, '\n'), JSON.stringify(workflow, null, 2) + '\n');
   assert.equal(workflow.active, false); assert.deepEqual(workflow.pinData, {});
   assert.equal(workflow.settings.saveDataSuccessExecution, 'none');
   assert.equal(workflow.settings.saveDataErrorExecution, 'none');

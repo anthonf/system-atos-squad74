@@ -1,0 +1,294 @@
+{
+  "name": "SupportAtos - Inatividade do cliente",
+  "active": false,
+  "nodes": [
+    {
+      "id": "inatividade-0",
+      "name": "A cada 15 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inatividade-1",
+      "name": "Execucao controlada",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "inatividade-2",
+      "name": "Configurar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "api",
+              "name": "apiBaseUrl",
+              "value": "https://supportatos-api.example.invalid",
+              "type": "string"
+            },
+            {
+              "id": "lote",
+              "name": "tamanho",
+              "value": 200,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "inatividade-3",
+      "name": "Validar configuracao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nconst u = typeof c.apiBaseUrl === 'string' && /^https:\\/\\/([a-z0-9.-]+)(?::([0-9]{1,5}))?(\\/[a-z0-9/_~.%-]*)?$/i.exec(c.apiBaseUrl);\nif (!u || u[1].toLowerCase().endsWith('.invalid') || u[1].endsWith('.') ||\n    (u[2] && (Number(u[2]) < 1 || Number(u[2]) > 65535))) throw new Error('INATIVIDADE_URL_HTTPS');\nif (!Number.isInteger(c.tamanho) || c.tamanho < 1 || c.tamanho > 1000) throw new Error('INATIVIDADE_LOTE');\nreturn [{json:{apiBaseUrl:c.apiBaseUrl.replace(/\\/$/,''),tamanho:c.tamanho,depoisId:0,lotes:0,totalAvaliados:0,totalFechados:0},pairedItem:0}];"
+      }
+    },
+    {
+      "id": "inatividade-4",
+      "name": "Contexto lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$input.first().json,pairedItem:0}];"
+      }
+    },
+    {
+      "id": "inatividade-5",
+      "name": "Executar inatividade",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiBaseUrl + \"/api/automacao/inatividade-cliente/execucoes\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { depoisId: $json.depoisId, tamanho: $json.tamanho } }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "stopWorkflow",
+      "notes": "Selecionar Header Auth X-Api-Key de escopo automacao. Falhas interrompem; proxima varredura recomeca em zero. A politica pertence somente ao backend."
+    },
+    {
+      "id": "inatividade-6",
+      "name": "Validar lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Contexto lote').item.json;\nconst r = $input.first().json;\nconst b = r.body;\nif (r.statusCode !== 200 || !b || typeof b.habilitada !== 'boolean' ||\n    !Number.isInteger(b.avaliados) || b.avaliados < 0 || b.avaliados > c.tamanho ||\n    !Number.isInteger(b.fechados) || b.fechados < 0 || b.fechados > b.avaliados ||\n    !Number.isInteger(b.proximoId) || b.proximoId < c.depoisId || b.proximoId > 2147483647 ||\n    (b.avaliados > 0 && b.proximoId <= c.depoisId) ||\n    (b.avaliados === 0 && b.proximoId !== c.depoisId) ||\n    (!b.habilitada && (b.avaliados !== 0 || b.fechados !== 0))) throw new Error('INATIVIDADE_CONTRATO');\nreturn [{json:{...c,habilitada:b.habilitada,depoisId:b.proximoId,lotes:c.lotes+1,\n  totalAvaliados:c.totalAvaliados+b.avaliados,totalFechados:c.totalFechados+b.fechados,\n  continuar:b.habilitada && b.avaliados > 0},pairedItem:0}];"
+      }
+    },
+    {
+      "id": "inatividade-7",
+      "name": "Mais lotes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "continuar",
+              "leftValue": "={{ $json.continuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "inatividade-8",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{json:{habilitada:c.habilitada,lotes:c.lotes,avaliados:c.totalAvaliados,fechados:c.totalFechados},pairedItem:0}];"
+      }
+    }
+  ],
+  "connections": {
+    "A cada 15 minutos": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execucao controlada": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar": {
+      "main": [
+        [
+          {
+            "node": "Validar configuracao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar configuracao": {
+      "main": [
+        [
+          {
+            "node": "Contexto lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto lote": {
+      "main": [
+        [
+          {
+            "node": "Executar inatividade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar inatividade": {
+      "main": [
+        [
+          {
+            "node": "Validar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar lote": {
+      "main": [
+        [
+          {
+            "node": "Mais lotes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mais lotes?": {
+      "main": [
+        [
+          {
+            "node": "Contexto lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Maceio",
+    "executionTimeout": 120,
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

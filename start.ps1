@@ -1,11 +1,12 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Api', 'Frontend')][string]$Service = 'All',
+    [ValidateSet('All', 'Api', 'Frontend', 'N8n')][string]$Service = 'All',
     [switch]$CheckOnly
 )
 
 . (Join-Path $PSScriptRoot 'scripts/Development.Common.ps1')
+. (Join-Path $PSScriptRoot 'integrations/n8n/Development.N8n.ps1')
 
 function Start-SupportAtosTerminal {
     param([string]$Title, [string]$WorkingDirectory, [string]$Command)
@@ -31,12 +32,18 @@ $previousUrls = $env:ASPNETCORE_URLS
 $previousConnectionEnvironment = Get-ProcessConnectionEnvironment
 $previousDbPort = $env:SUPPORTATOS_DB_PORT
 try {
-    Test-DevelopmentPrerequisites
+    Test-DevelopmentPrerequisites -N8nOnly:($Service -eq 'N8n') -SkipDotnet:($Service -eq 'N8n')
     if ($CheckOnly) {
-        if (-not (Show-DevelopmentConnectionDiagnostics)) { exit 2 }
+        $ready=$true
+        if($Service -ne 'N8n') {$ready=Show-DevelopmentConnectionDiagnostics}
+        if($Service -in @('All','N8n')) {if(-not (Show-N8nDevelopmentDiagnostics)) {$ready=$false}}
+        else {try {Assert-InatividadeDevelopmentDisabled} catch {Write-Host $_.Exception.Message -ForegroundColor Yellow;$ready=$false}}
+        if(-not $ready) {exit 2}
         Write-Host 'CheckOnly concluido; nenhum servico iniciado.'
         return
     }
+    if($Service -eq 'N8n') {Start-N8nDevelopmentInfrastructure;return}
+    Assert-InatividadeDevelopmentDisabled
     Use-DockerDevelopmentConnection
     Invoke-SetupHelper 'inspect'
     Invoke-SetupHelper 'status-current'
@@ -55,6 +62,7 @@ try {
     $apiDirectory = Join-Path $PSScriptRoot 'src/backend/src/SupportAtos.Api'
     $apiDll = Join-Path $apiDirectory 'bin/Release/net10.0/SupportAtos.Api.dll'
     if ($Service -in @('All', 'Api') -and -not (Test-Path -LiteralPath $apiDll)) { throw 'Build da API ausente. Execute .\setup.ps1.' }
+    if($Service -eq 'All') {Start-N8nDevelopmentInfrastructure}
     if ($Service -eq 'Api') {
         Push-Location $apiDirectory
         try { Invoke-Checked -Command dotnet -Arguments @($apiDll) -Failure 'API encerrou com erro. Confira a mensagem acima.' }

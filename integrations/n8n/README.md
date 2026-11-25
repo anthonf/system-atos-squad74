@@ -1,10 +1,30 @@
 # RF09 — workflow de e-mail do SupportAtos
 
+Integracao com setup/start oficiais (etapa 6): [FLUXO-OFICIAL.md](FLUXO-OFICIAL.md).
+
+Workflow independente de encerramento por inatividade (etapa 5):
+[inatividade/README.md](inatividade/README.md). Mantido desativado, com politica principal
+de inatividade tambem desabilitada; nao modifica o workflow de SLA.
+
+Para iniciar apenas a infraestrutura self-hosted local (etapa 1), consultar
+[LOCAL.md](LOCAL.md). Esse procedimento nao importa workflows nem configura SMTP;
+as instrucoes de integracao abaixo pertencem a etapas posteriores.
+
+Autenticacao local (etapa 2), credencial Header Auth e evidencias com dados isolados:
+[auth/README.md](auth/README.md).
+
+Importacao local repetivel (etapa 3), URLs e referencias de credenciais:
+[IMPORTACAO-LOCAL.md](IMPORTACAO-LOCAL.md). O workflow importado permanece desativado e sem SMTP.
+
+A **etapa 4** adiciona captura SMTP Mailpit e remetente sintetico, mantendo o workflow
+desativado: [SMTP-LOCAL.md](SMTP-LOCAL.md). A indicacao de ausencia de SMTP acima registra
+o estado ao concluir a etapa 3.
+
 `supportatos-sla-email.workflow.json` é importável e fica **desativado**, com URLs de exemplo não resolvíveis.
 `build-workflow.mjs` é sua fonte; mudanças versionadas devem regenerar o JSON.
 Somente nós nativos: Schedule/Manual Trigger, Edit Fields, Code, If, HTTP Request e Send Email (SMTP).
 Não há dependências npm, community nodes, módulos externos de Code, cálculo de SLA ou acesso ao PostgreSQL.
-O projeto não tinha n8n, workflows, credenciais SMTP ou serviço n8n no Compose. O Compose oficial do banco
+Na implementacao original deste workflow, o projeto não tinha n8n, workflows, credenciais SMTP ou serviço n8n no Compose. O Compose oficial do banco
 e os ambientes existentes foram preservados. A validação usa n8n **2.48.8** em container descartável.
 
 ## Contrato utilizado

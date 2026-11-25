@@ -39,9 +39,13 @@ public static class HomologacaoRunner
         await using (var db = Db())
         {
             var migrations = db.Database.GetMigrations().ToArray();
-            if (migrations.Length != 9) throw new InvalidOperationException("Esperadas exatamente nove migrations.");
+            // Contagem dinamica: o harness nao fixa um numero de migrations; valida que o
+            // schema corresponde exatamente ao conjunto esperado pelo codigo atual (qualquer
+            // migration nova do produto e aceita, mas schema parcial continua sendo recusado).
+            var expected = migrations.Length;
+            if (expected == 0) throw new InvalidOperationException("Nenhuma migration esperada pelo codigo atual.");
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-            if (applied.Length != 0 && applied.Length != 9) throw new InvalidOperationException("Schema parcial: requer revisao manual.");
+            if (applied.Length != 0 && applied.Length != expected) throw new InvalidOperationException("Schema parcial: requer revisao manual.");
             if (applied.Length == 0)
             {
                 await using var check = new NpgsqlConnection(connection); await check.OpenAsync();
@@ -49,8 +53,8 @@ public static class HomologacaoRunner
                 if (Convert.ToInt64(await tables.ExecuteScalarAsync()) != 0) throw new InvalidOperationException("Banco nao vazio.");
                 await db.Database.MigrateAsync();
             }
-            if ((await db.Database.GetAppliedMigrationsAsync()).Count() != 9) throw new InvalidOperationException("Migration incompleta.");
-            Console.WriteLine("DESTINO VALIDADO: 127.0.0.1:15432/supportatos_rf09_hml; nove migrations aplicadas.");
+            if ((await db.Database.GetAppliedMigrationsAsync()).Count() != expected) throw new InvalidOperationException("Migration incompleta.");
+            Console.WriteLine($"DESTINO VALIDADO: 127.0.0.1:15432/supportatos_rf09_hml; {expected} migrations aplicadas.");
         }
         var shared = Path.Combine(root, "shared"); Directory.CreateDirectory(shared);
         using var rsa = RSA.Create(2048);
