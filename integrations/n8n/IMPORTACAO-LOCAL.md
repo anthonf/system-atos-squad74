@@ -1,5 +1,8 @@
 # Etapa 3 — importacao local do workflow SLA
 
+Esta pagina registra a etapa 3. A configuracao SMTP posterior e os comandos atuais
+com `-Mailpit` estao em [SMTP-LOCAL.md](SMTP-LOCAL.md); o workflow continua desativado.
+
 Concluida em 25/11/2026. Workflow **SupportAtos RF09 - SLA Email**, ID fixo
 `supportatosSlaEmailLocal`, importado no projeto pessoal do proprietario do n8n.
 Permanece **desativado e sem versao publicada**, aguardando a etapa de SMTP.

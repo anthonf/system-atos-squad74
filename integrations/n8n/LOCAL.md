@@ -2,6 +2,7 @@
 
 Autenticacao local e validacao isolada da **etapa 2**: [auth/README.md](auth/README.md).
 Importacao desativada do workflow na **etapa 3**: [IMPORTACAO-LOCAL.md](IMPORTACAO-LOCAL.md).
+Captura SMTP com Mailpit na **etapa 4**: [SMTP-LOCAL.md](SMTP-LOCAL.md).
 
 O Compose oficial `src/backend/docker-compose.yml` continua responsavel pelo PostgreSQL.
 API .NET e React executam no host. `compose.local.yaml` adiciona o n8n como projeto

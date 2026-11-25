@@ -1,7 +1,8 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param()
+param([switch]$Mailpit, [switch]$TestSmtp)
 $ErrorActionPreference = 'Stop'
+if ($TestSmtp -and -not $Mailpit) { throw 'Use -TestSmtp somente junto de -Mailpit.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Push-Location $repo
 try {
@@ -15,8 +16,11 @@ try {
     try {
         & docker cp integrations/n8n/import-local.mjs "${container}:$scriptPath"
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao copiar importador para o container.' }
+        $modeArguments = @()
+        if ($Mailpit) { $modeArguments += '--mailpit' }
+        if ($TestSmtp) { $modeArguments += '--test-smtp' }
         Get-Content integrations/n8n/supportatos-sla-email.workflow.json -Raw |
-            & docker exec -i --user node $container node $scriptPath
+            & docker exec -i --user node $container node $scriptPath @modeArguments
         if ($LASTEXITCODE -ne 0) { throw 'Importacao/validacao recusada. Confira a mensagem acima; nenhum workflow foi executado.' }
     } finally {
         # docker cp cria o arquivo como root; remove apenas este arquivo de codigo publico.
