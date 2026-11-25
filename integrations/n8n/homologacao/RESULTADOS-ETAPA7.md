@@ -240,3 +240,52 @@ banco principal ou dados existentes. Workflows principais **não** ativados. Nen
 - Já da 7B: `HomologacaoRunner.cs` (correção permanente), `prepare-bridge-key.ps1`,
   `periodic-n8n.mjs`, `RESULTADOS-ETAPA7.md`.
 - **Nenhum commit.** Estado dos serviços/credenciais/workflows principais preservado.
+
+---
+
+# Etapa 7D — Detecção de divergência Docker e homologação manual (25/11/2026)
+
+## 7D.1 Problema identificado
+- Após `setup.ps1`/`start.ps1`, o Mailpit continuou com `MP_SMTP_ALLOWED_RECIPIENTS` antigo
+  porque o `--no-recreate` preservou o container com variáveis de ambiente desatualizadas.
+  A recriação exclusiva do Mailpit resolveu; o workflow de SLA enviou corretamente o alerta de
+  estouro do chamado **SA-444141261**, inclusive recuperando uma entrega antes rejeitada.
+
+## 7D.2 Ajuste (detecção de divergência + recriação controlada)
+- `Development.N8n.ps1`: novas `Get-N8nDesiredServices`, `Get-N8nServiceEnvDivergence` e
+  `Get-N8nConfigDivergences` comparam a configuração desejada (Compose resolvido por
+  `docker compose config`) com as variáveis dos containers existentes — **somente leitura**.
+- `Start-N8nDevelopmentInfrastructure`:
+  - **setup (`-Preparing`):** havendo divergência, lista as chaves e, em terminal interativo,
+    pede confirmação; confirmado → `up -d --force-recreate --no-deps --wait` **apenas** dos
+    serviços afetados (volumes, mensagens, workflows, credenciais e chaves preservados).
+    Não interativo → avisa e **não** recria.
+  - **start (cotidiano):** havendo divergência, **não recria** e orienta executar `setup.ps1`.
+  - Sem divergência → `up --no-recreate` (evita recriações desnecessárias).
+- `Show-N8nDevelopmentDiagnostics` (CheckOnly): reporta divergência como PENDENTE, **sem alterar
+  nada** (estritamente somente leitura).
+- O PostgreSQL **nunca** é recriado (está fora do Compose do n8n). Workflows e regras de
+  negócio intactos.
+
+## 7D.3 Validações executadas
+- Parse do script e teste unitário da comparação: detecta `MP_SMTP_ALLOWED_RECIPIENTS`
+  divergente; retorna vazio quando coincide.
+- `setup.ps1 -CheckOnly` e `start.ps1 -Service N8n -CheckOnly`: exit 0 (sem divergência real).
+- Divergência induzida (env): `start` recusa com orientação (exit 1, **sem recriar**);
+  `setup -N8nOnly` não-interativo avisa, **não recria** (ID do container inalterado) e reporta
+  pendência.
+- `setup.ps1 -N8nOnly` sem divergência: exit 0 e **ID do mailpit inalterado** (sem recriação
+  desnecessária).
+- Testes estáticos: SLA **18/18**, inatividade **9/9**.
+
+## 7D.4 Homologação manual registrada (sucesso)
+- **setup/start completos:** executados com sucesso (preparo + inicialização; a divergência do
+  Mailpit foi detectada e resolvida por recriação controlada).
+- **Cadastro administrativo de SLA:** regra **Financeiro / Teste / Alta** (resposta 5 min,
+  resolução 10 min) ativa e aplicada ao chamado.
+- **Execução manual do workflow:** o workflow de SLA, executado manualmente, enviou o alerta de
+  estouro do chamado **SA-444141261**.
+- **Recuperação após falha SMTP:** a entrega anteriormente rejeitada foi recuperada e confirmada.
+- **Recebimento no Mailpit:** o alerta foi recebido no Mailpit (captura local), com destinatário
+  sintético.
+- **Nenhum workflow ativado** de forma permanente; demais chamados e dados preservados.

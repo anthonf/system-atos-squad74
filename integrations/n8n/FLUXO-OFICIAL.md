@@ -99,3 +99,14 @@ instalacao nova, sua criacao pela interface e o unico passo interativo adicional
 - **Correspondencia do certificado.** `prepare-local.ps1` confere se o `local/api-ca.pem` exportado
   corresponde ao certificado .NET usado pela API (mesmo thumbprint) e, quando existe, ao par do
   frontend (`supportatos-frontend.pem`), falhando se divergirem.
+
+- **Divergencia de configuracao Docker (detecção e recriação controlada).** `setup`/`start` comparam
+  a configuracao desejada (Compose local resolvido) com as variaveis dos containers existentes.
+  Havendo divergencia (ex.: `MP_SMTP_ALLOWED_RECIPIENTS` apos uma mudanca no Compose):
+  - `setup` (preparo) lista as chaves e, em terminal interativo, pede confirmacao; confirmado,
+    recria **apenas** os servicos afetados com `up -d --force-recreate --no-deps --wait`,
+    preservando volumes, mensagens, workflows, credenciais e chaves. Nao interativo: avisa e nao recria.
+  - `start` (cotidiano) **nao recria**; orienta executar `.\setup.ps1`.
+  - Sem divergencia, mantem `up --no-recreate` (evita recriacoes desnecessarias).
+  - `CheckOnly` apenas reporta a divergencia (PENDENTE), estritamente somente leitura.
+  O PostgreSQL nunca e recriado por esse fluxo (fora do Compose do n8n).
