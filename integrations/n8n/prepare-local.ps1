@@ -23,6 +23,9 @@ $pem = "-----BEGIN CERTIFICATE-----`n" +
 
 $environmentFile = Join-Path $PSScriptRoot '.env.local'
 if (-not (Test-Path -LiteralPath $environmentFile)) {
+    $existingVolumes=@(& docker volume ls --filter 'name=^supportatos-n8n_n8n_data$' --format '{{.Name}}')
+    if($LASTEXITCODE -ne 0) {throw 'Falha ao conferir volume n8n; nenhuma chave gerada.'}
+    if($existingVolumes.Count -gt 0) {throw 'Volume n8n existente sem .env.local; restaure a chave de criptografia do backup. Nenhum segredo foi substituido.'}
     $bytes = New-Object byte[] 32
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }

@@ -5,7 +5,7 @@
 
 Sistema de suporte com portal do cliente e painel de atendimento. Backend em C#/.NET 10, ASP.NET Core, EF Core 10 e PostgreSQL; frontend em React 18, TypeScript, Vite e Material UI.
 
-## Setup Windows/PowerShell — Etapa B
+## Setup Windows/PowerShell
 
 O setup local agora é preparado por `setup.ps1`. Execute em Windows PowerShell 5.1 ou PowerShell 7, em terminal interativo. Os scripts resolvem caminhos a partir do checkout e não exigem execução como administrador; o Windows pode pedir confirmação para confiar no certificado HTTPS.
 
@@ -33,6 +33,7 @@ Se a política do PowerShell impedir execução, siga a política aprovada pela 
 7. Executa `npm ci`, resolve os overrides reais do Vite, prepara/confia no certificado ASP.NET Core e exporta PEM/chave somente quando o par padrão está ausente. Arquivos existentes são validados quanto a correspondência, validade, localhost e confiança; não são sobrescritos. Certificados personalizados ausentes ou pares parciais exigem correção manual. Não usa `dev-certs --clean`.
 8. Aplica migrations pendentes **somente** após digitar `MIGRAR 127.0.0.1:<SUPPORTATOS_DB_PORT>/supportatos` (padrão `5433`). Usa o EF local com a conexão exata validada no ambiente do processo filho, sem senha nos argumentos; não lê outra conexão após a confirmação. Enter cancela a etapa. Em banco existente, providencie backup antes de confirmar.
 9. Se houver Admin ou marcador, preserva-os e não executa bootstrap. Caso contrário oferece `ADMIN` para abrir o comando interativo seguro da API; Enter deixa a criação pendente. O comando mantém sua confirmação própria `INICIALIZAR supportatos` e senha sem eco. Admin preexistente sem credencial exige recuperação por procedimento próprio; não será recriado pelo setup.
+10. Reutiliza os preparadores em `integrations/n8n/` para exportar a CA publica, preparar `.env.local`, iniciar n8n/Mailpit, configurar a credencial de automacao e importar os dois workflows com IDs fixos. Preserva segredos e volumes existentes; nao executa workflows ou teste SMTP. Se a conta proprietaria ainda nao existe, orienta cria-la em `http://localhost:5678` e retorna codigo `2`; depois basta repetir `setup.ps1 -N8nOnly`, sem repetir as etapas do banco.
 
 O utilitário auxiliar `SupportAtos.DevSetup` usa os provedores da API em Development e omite diagnósticos de subprocessos que possam conter segredos. A conexão verificada é aplicada ao ambiente do processo pai e herdada por API, EF e bootstrap, com remoção temporária dos aliases conflitantes; ao terminar, o ambiente anterior é restaurado. **Variáveis permanentes de usuário/máquina não são modificadas.** User Secrets continuam fora do Git, mas não são cofre criptografado. A senha inicial do PostgreSQL também fica no ambiente interno do container, como no Compose original; não publique `docker inspect` completo.
 
@@ -42,7 +43,7 @@ Reexecutar preserva recursos e credenciais, não repete migrations já aplicadas
 
 O desenvolvimento do SupportAtos usa exclusivamente PostgreSQL 17 no Docker. Instalações PostgreSQL Windows são preservadas, mas nunca são oferecidas ou acessadas como banco deste projeto. API, factory EF e bootstrap em **Development** recusam conexões fora do destino oficial antes de abrir conexão. Production/Testing não recebem essa restrição de desenvolvimento.
 
-`setup.ps1 -CheckOnly` e `start.ps1 -CheckOnly` leem configurações e metadados Docker, sem abrir conexão com bancos, compilar, instalar, criar backups ou modificar arquivos/variáveis. Mostram somente origem e classificação, sem connection strings/senhas. Código de saída: `0` sem pendências detectadas, `2` para conexão ausente/divergente e `1` para falha de pré-requisito/diagnóstico. Em clone limpo, o placeholder é uma pendência esperada. São inspecionados também overrides em launch profiles; `.env` não é fonte automática da API/EF. JSON inválido é reportado sem imprimir conteúdo; no diagnóstico PowerShell, use JSON padrão sem comentários.
+`setup.ps1 -CheckOnly` e `start.ps1 -CheckOnly` leem configuracoes e metadados Docker, sem conectar ao PostgreSQL, compilar, instalar, criar backups ou modificar configuracao. Agora verificam tambem n8n/Mailpit, CA, correspondencia da chave de criptografia, conta proprietaria, referencias de credenciais, workflows desativados e politica de inatividade desabilitada. Com n8n em execucao, leem somente metadados do SQLite em modo readonly; nao iniciam containers nem executam automacoes. Mostram somente classificacoes, sem connection strings/senhas. Codigo `0`: sem pendencias; `2`: preparo incompleto/servico parado/configuracao divergente; `1`: falha de pre-requisito. Em clone limpo, placeholders e servicos ausentes sao pendencias esperadas. Overrides em launch profiles continuam inspecionados; `.env` nao e fonte automatica da API/EF.
 
 Backups ficam em `%LOCALAPPDATA%\SupportAtos\setup-private\backups\<id>.dpapi`, fora do checkout: criptografia Windows DPAPI **CurrentUser**, ACL sem herança permitindo somente o usuário atual e criação sem sobrescrita. Contêm os bytes originais dos User Secrets (incluindo os demais segredos), valores antigos de ambiente por escopo e fontes da conexão. A recuperação exige o mesmo usuário/contexto Windows; não são backups portáveis nem substituem backup dos dados PostgreSQL. Não copiar, publicar ou versionar esses arquivos. A dependência `System.Security.Cryptography.ProtectedData` está restrita ao utilitário de setup.
 
@@ -64,15 +65,21 @@ Se houver variável permanente antiga, ela continuará visível no diagnóstico 
 
 ### Inicialização diária
 
-`start.ps1` verifica os pré-requisitos, configuração JWT, identidade/schema do banco e certificado Vite; não inicia/recria Docker, não instala pacotes e não aplica migrations. Execute o setup primeiro e mantenha o Docker preparado. URLs permanecem `https://localhost:7099` e `https://localhost:5173`. O script recusa portas ocupadas e nunca encerra instâncias preexistentes.
+`start.ps1` preserva as verificacoes de pre-requisitos, JWT, identidade/schema do banco e certificado Vite. No modo completo, inicia tambem n8n/Mailpit pelo Compose local com `--no-recreate --wait`, antes de abrir a API e o frontend. Nao instala pacotes, prepara credenciais, importa workflows ou aplica migrations; o PostgreSQL principal continua exigindo o preparo anterior. O script recusa portas da API/frontend ocupadas e nunca encerra instancias preexistentes.
 
-No modo padrão, a API inicia sem janela adicional; Vite permanece no terminal. Ao finalizar, o script encerra somente a API criada por essa execução. Para diagnóstico ou terminais separados:
+No modo padrao (`All`), o script abre os terminais separados da API e do frontend, como no codigo existente. Aguarda a saude HTTPS da API antes de abrir o Vite. n8n/Mailpit permanecem em segundo plano no Docker; fechar os terminais nao remove seus containers ou volumes. Para diagnostico ou inicializacao separada:
 
 ```powershell
 .\start.ps1 -CheckOnly       # pre-requisitos/conexoes/metadados Docker; sem acesso a banco
 .\start.ps1 -Service Api    # API em primeiro plano, com diagnosticos
 # Em outro terminal:
 .\start.ps1 -Service Frontend
+# Apenas n8n/Mailpit, sem depender do banco/JWT/Vite ou iniciar API/frontend:
+.\start.ps1 -Service N8n
+.\start.ps1 -Service N8n -CheckOnly
+# Preparar/repetir somente n8n, credenciais e importacoes; sem migrations/bootstrap/npm:
+.\setup.ps1 -N8nOnly
+.\setup.ps1 -N8nOnly -CheckOnly
 ```
 
 Ctrl+C encerra a sessão; fechamento forçado do terminal pode exigir encerrar manualmente a instância criada. Após alterações de código backend, compile novamente ou reexecute setup; `start.ps1` usa o build Release preparado e não é hot reload.
@@ -99,6 +106,9 @@ A validação usa `dotnet --version` dentro do checkout, respeitando PATH e even
 | API | `https://localhost:7099` |
 | Swagger / saúde do host | `https://localhost:7099/swagger` / `https://localhost:7099/health` |
 | Frontend | `https://localhost:5173` |
+| n8n | `http://localhost:5678` |
+| Mailpit (captura de email) | `http://localhost:8025` |
+| SMTP interno Docker | `mailpit:1025`, sem publicacao no host |
 
 `VITE_API_URL` usa `https://localhost:7099` por padrão. Manter `localhost` nos URLs HTTPS: trocar por `127.0.0.1` altera origem, certificado e contexto de cookies. Os endereços HTTP anteriores da API permanecem para compatibilidade; o fluxo recomendado usa explicitamente `--launch-profile https`.
 
@@ -108,7 +118,9 @@ O único Compose oficial é [src/backend/docker-compose.yml](src/backend/docker-
 
 O n8n self-hosted local possui um [Compose complementar e instrucoes proprias](integrations/n8n/LOCAL.md),
 com interface em `http://localhost:5678`, volume exclusivo e HTTPS para a API no host.
-Sua inicializacao e independente do banco e nao importa workflows nem configura SMTP.
+O setup oficial prepara credenciais, SMTP de captura e os workflows desativados; o start apenas
+confere o preparo e inicia os servicos. A infraestrutura e independente do PostgreSQL principal.
+Detalhes e resultados da integracao dos scripts: [integrations/n8n/FLUXO-OFICIAL.md](integrations/n8n/FLUXO-OFICIAL.md).
 
 Serviço/container `supportatos-db` e chave de volume `supportatos-db-data` foram preservados. Com o projeto padrão `backend`, o volume existente é **`backend_supportatos-db-data`**. Não mudar `-p`, `COMPOSE_PROJECT_NAME`, diretório do Compose ou usar outro Compose sem conferir a identidade do volume. Outro projeto pode selecionar outro volume e aparentar perda dos dados.
 

@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param()
+param([ValidateSet('Debug','Release')][string]$Configuration='Debug')
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $private = Join-Path $PSScriptRoot '../local/auth'
@@ -12,7 +12,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 $stateFile = Join-Path $private 'settings.json'
 $project = Join-Path $repo 'src/backend/src/SupportAtos.Api/SupportAtos.Api.csproj'
 if (-not (Test-Path $stateFile)) {
-    $dll = Join-Path $repo 'src/backend/src/SupportAtos.Api/bin/Debug/net10.0/SupportAtos.Api.dll'
+    $dll = Join-Path $repo "src/backend/src/SupportAtos.Api/bin/$Configuration/net10.0/SupportAtos.Api.dll"
     $generated = & dotnet $dll --generate-api-key --escopo automacao | Out-String
     if ($LASTEXITCODE -ne 0) { throw 'Gerador oficial de API Key falhou.' }
     $match = [regex]::Match($generated, 'Chave \(exibida apenas uma vez\): ([A-Za-z0-9_-]+)')
@@ -40,22 +40,32 @@ $slot = 'ApiKeys:Automacao:PrimaryHash'
 function Get-AutomacaoHash($configuration, [string]$name) {
     $flat = $configuration.PSObject.Properties["ApiKeys:Automacao:$name"]
     if ($flat) { return [string]$flat.Value }
-    if ($configuration.ApiKeys -and $configuration.ApiKeys.Automacao) {
-        return [string]$configuration.ApiKeys.Automacao.$name
+    $apiKeys=$configuration.PSObject.Properties['ApiKeys']
+    if ($apiKeys) {
+        $automacao=$apiKeys.Value.PSObject.Properties['Automacao']
+        if($automacao) {
+            $property=$automacao.Value.PSObject.Properties[$name]
+            if($property) {return [string]$property.Value}
+        }
     }
     return ''
 }
 if (Test-Path $secretsFile) {
     $existing = Get-Content $secretsFile -Raw | ConvertFrom-Json
     $primary = Get-AutomacaoHash $existing 'PrimaryHash'
-    if ($primary -and $primary -ne $hash) {
+    $secondary = Get-AutomacaoHash $existing 'SecondaryHash'
+    if($secondary -eq $hash -and $primary -ne $hash) {$slot='ApiKeys:Automacao:SecondaryHash'}
+    elseif ($primary -and $primary -ne $hash) {
         $slot = 'ApiKeys:Automacao:SecondaryHash'
-        $secondary = Get-AutomacaoHash $existing 'SecondaryHash'
         if ($secondary -and $secondary -ne $hash) { throw 'Ambos os slots de automacao ocupados; nenhuma chave existente substituida.' }
     }
     $backup = Join-Path $private 'user-secrets.before.json'
     if (-not (Test-Path $backup)) { Copy-Item -LiteralPath $secretsFile -Destination $backup }
 }
-$result = & dotnet user-secrets set $slot $hash --project $project 2>&1 | Out-String
-if ($LASTEXITCODE -ne 0) { throw 'Falha ao configurar hash nos User Secrets.' }
+$currentHash=''
+if(Test-Path $secretsFile) {$currentHash=Get-AutomacaoHash (Get-Content $secretsFile -Raw|ConvertFrom-Json) ($slot.Split(':')[-1])}
+if($currentHash -ne $hash) {
+    $result = & dotnet user-secrets set $slot $hash --project $project 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao configurar hash nos User Secrets.' }
+}
 Write-Host "Chave exclusiva preservada na pasta privada; hash configurado em $slot. Nenhum segredo exibido."

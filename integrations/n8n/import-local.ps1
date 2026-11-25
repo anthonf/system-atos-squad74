@@ -2,6 +2,8 @@
 [CmdletBinding()]
 param([switch]$Mailpit, [switch]$TestSmtp)
 $ErrorActionPreference = 'Stop'
+$previousOutputEncoding=$OutputEncoding
+$OutputEncoding=[Text.UTF8Encoding]::new($false)
 if ($TestSmtp -and -not $Mailpit) { throw 'Use -TestSmtp somente junto de -Mailpit.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Push-Location $repo
@@ -19,11 +21,11 @@ try {
         $modeArguments = @()
         if ($Mailpit) { $modeArguments += '--mailpit' }
         if ($TestSmtp) { $modeArguments += '--test-smtp' }
-        Get-Content integrations/n8n/supportatos-sla-email.workflow.json -Raw |
+        Get-Content integrations/n8n/supportatos-sla-email.workflow.json -Raw -Encoding UTF8 |
             & docker exec -i --user node $container node $scriptPath @modeArguments
         if ($LASTEXITCODE -ne 0) { throw 'Importacao/validacao recusada. Confira a mensagem acima; nenhum workflow foi executado.' }
     } finally {
         # docker cp cria o arquivo como root; remove apenas este arquivo de codigo publico.
         & docker exec --user root $container rm -f $scriptPath
     }
-} finally { Pop-Location }
+} finally { Pop-Location; $OutputEncoding=$previousOutputEncoding }

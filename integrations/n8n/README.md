@@ -1,5 +1,11 @@
 # RF09 — workflow de e-mail do SupportAtos
 
+Integracao com setup/start oficiais (etapa 6): [FLUXO-OFICIAL.md](FLUXO-OFICIAL.md).
+
+Workflow independente de encerramento por inatividade (etapa 5):
+[inatividade/README.md](inatividade/README.md). Mantido desativado, com politica principal
+de inatividade tambem desabilitada; nao modifica o workflow de SLA.
+
 Para iniciar apenas a infraestrutura self-hosted local (etapa 1), consultar
 [LOCAL.md](LOCAL.md). Esse procedimento nao importa workflows nem configura SMTP;
 as instrucoes de integracao abaixo pertencem a etapas posteriores.

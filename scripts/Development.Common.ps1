@@ -158,17 +158,20 @@ function Test-DotnetCompatibility {
 }
 
 function Test-DevelopmentPrerequisites {
-    Initialize-SupportAtosDbPort
+    param([switch]$N8nOnly)
+    if(-not $N8nOnly) {Initialize-SupportAtosDbPort}
     $failures = [System.Collections.Generic.List[string]]::new()
     if ($env:OS -ne 'Windows_NT') { $failures.Add('Use Windows/PowerShell para este setup.') }
-    foreach ($name in @('git', 'docker', 'dotnet', 'node', 'npm')) {
+    $commands=@('git','docker','node')
+    if(-not $N8nOnly) {$commands+=@('dotnet','npm')}
+    foreach ($name in $commands) {
         if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { $failures.Add("Instale $name e reabra o terminal.") }
     }
     if (Get-Command git -ErrorAction SilentlyContinue) {
         & git -C $script:RepoRoot rev-parse --is-inside-work-tree 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { $failures.Add('Execute em um clone Git valido do SupportAtos.') }
     }
-    if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    if (-not $N8nOnly -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
         try { Test-DotnetCompatibility }
         catch { $failures.Add($_.Exception.Message) }
     }
@@ -176,7 +179,7 @@ function Test-DevelopmentPrerequisites {
         $version = [string](& node --version)
         if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) { $failures.Add('Instale Node.js 22 LTS ou mais recente compativel; recomendado 22.') }
     }
-    if (Get-Command npm -ErrorAction SilentlyContinue) {
+    if (-not $N8nOnly -and (Get-Command npm -ErrorAction SilentlyContinue)) {
         & npm --version | Out-Null
         if ($LASTEXITCODE -ne 0) { $failures.Add('Corrija a instalacao do npm e sua politica de execucao PowerShell.') }
     }
@@ -191,15 +194,18 @@ function Test-DevelopmentPrerequisites {
         if ($endpoint -notmatch '^(npipe:////\./pipe/|unix:///|tcp://(localhost|127\.0\.0\.1|\[::1\]):)') {
             $failures.Add('Selecione um contexto Docker local. Este setup nao opera em Docker remoto.')
         }
-        & docker compose -f (Join-Path $script:RepoRoot 'src/backend/docker-compose.yml') config --quiet 2>$null
-        if ($LASTEXITCODE -ne 0) { $failures.Add('Revise o Compose oficial e os overrides locais; configuracao invalida.') }
+        if(-not $N8nOnly) {
+            & docker compose -f (Join-Path $script:RepoRoot 'src/backend/docker-compose.yml') config --quiet 2>$null
+            if ($LASTEXITCODE -ne 0) { $failures.Add('Revise o Compose oficial e os overrides locais; configuracao invalida.') }
+        }
         $help = (& docker compose up --help) -join "`n"
         if ($help -notmatch '--wait-timeout' -or $help -notmatch '--no-recreate') { $failures.Add('Atualize Compose v2: necessario --wait-timeout e --no-recreate.') }
     }
-    if ($env:COMPOSE_PROJECT_NAME -and $env:COMPOSE_PROJECT_NAME -ne 'backend') { $failures.Add('COMPOSE_PROJECT_NAME seleciona outro projeto. Revise o override antes de continuar.') }
+    if (-not $N8nOnly -and $env:COMPOSE_PROJECT_NAME -and $env:COMPOSE_PROJECT_NAME -ne 'backend') { $failures.Add('COMPOSE_PROJECT_NAME seleciona outro projeto. Revise o override antes de continuar.') }
     foreach ($failure in $failures) { Write-Host "PENDENTE: $failure" -ForegroundColor Yellow }
     if ($failures.Count -gt 0) { throw 'Pre-requisitos incompletos. Nenhuma alteracao foi realizada; corrija os itens e execute -CheckOnly novamente.' }
-    Write-Host 'Git, Docker Linux/Compose, SDK .NET 10+, Node.js e npm: OK.' -ForegroundColor Green
+    if($N8nOnly) {Write-Host 'Git, Docker Linux/Compose local e Node.js: OK.' -ForegroundColor Green}
+    else {Write-Host 'Git, Docker Linux/Compose, SDK .NET 10+, Node.js e npm: OK.' -ForegroundColor Green}
 }
 
 function Invoke-SetupHelper {

@@ -1,0 +1,194 @@
+# Shared orchestration for setup/start. Uses the existing preparation/import scripts.
+function Get-N8nComposeArguments {
+    return @('compose','--project-name','supportatos-n8n','--env-file',(Join-Path $script:RepoRoot 'integrations/n8n/.env.local'),'-f',(Join-Path $script:RepoRoot 'integrations/n8n/compose.local.yaml'))
+}
+
+function Get-N8nContainer {
+    param([string]$Service='n8n')
+    $ids=@(& docker ps -aq --filter 'label=com.docker.compose.project=supportatos-n8n' --filter "label=com.docker.compose.service=$Service")
+    if($LASTEXITCODE -ne 0) {throw 'Falha ao consultar containers n8n.'}
+    if($ids.Count -gt 1) {throw "Mais de um container para $Service; revise recursos sem excluir dados."}
+    if($ids.Count -eq 0) {return $null}
+    $raw=& docker inspect $ids[0]
+    if($LASTEXITCODE -ne 0) {throw 'Falha ao inspecionar container n8n.'}
+    $container=@(($raw -join "`n")|ConvertFrom-Json)[0]
+    $expectedImage=if($Service -eq 'mailpit') {'axllent/mailpit:v1.27.4'} else {'docker.n8n.io/n8nio/n8n:2.48.8'}
+    if($container.Config.Image -ne $expectedImage) {throw "Imagem de $Service diverge do Compose local; nenhum container sera substituido."}
+    if($Service -in @('n8n','mailpit')) {
+        $volume=if($Service -eq 'n8n') {'supportatos-n8n_n8n_data'} else {'supportatos-n8n_mailpit_data'}
+        if(@($container.Mounts|Where-Object {$_.Type -eq 'volume' -and $_.Name -eq $volume}).Count -ne 1) {throw "Volume inesperado em $Service; recursos preservados."}
+    }
+    $port=if($Service -eq 'n8n') {'5678/tcp'} elseif($Service -eq 'mailpit-web') {'8025/tcp'} else {$null}
+    if($port) {
+        $binding=@($container.HostConfig.PortBindings.PSObject.Properties[$port].Value)
+        if($binding.Count -ne 1 -or $binding[0].HostIp -ne '127.0.0.1' -or $binding[0].HostPort -ne $port.Split('/')[0]) {throw "Publicacao de $Service diverge do loopback local."}
+    }
+    return $container
+}
+
+function Assert-InatividadeDevelopmentDisabled {
+    $paths=@((Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/appsettings.json'),
+        (Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/appsettings.Development.json'),(Get-ApiSecretsPath))
+    foreach($path in $paths) {
+        if(-not (Test-Path -LiteralPath $path)) {continue}
+        try {$json=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json} catch {throw 'JSON de configuracao invalido; conteudo omitido.'}
+        $flat=$json.PSObject.Properties['InatividadeCliente:Habilitada']
+        $section=$json.PSObject.Properties['InatividadeCliente']
+        $nested=$null
+        if($section) {$nested=$section.Value.PSObject.Properties['Habilitada']}
+        foreach($property in @($flat,$nested)) {
+            if($null -ne $property -and [string]$property.Value -ine 'false') {throw 'InatividadeCliente.Habilitada deve permanecer false ate a homologacao; nenhum valor foi substituido.'}
+        }
+    }
+    foreach($scope in @('Process','User','Machine')) {
+        foreach($entry in [Environment]::GetEnvironmentVariables($scope).GetEnumerator()) {
+            if([string]$entry.Key -imatch '^(ASPNETCORE_|DOTNET_)?InatividadeCliente(__|:)Habilitada$' -and [string]$entry.Value -ine 'false') {
+                throw "Override de inatividade habilitada em $scope; corrija a configuracao antes de iniciar."
+            }
+        }
+    }
+}
+
+function Get-N8nLocalState {
+    param([switch]$Offline)
+    $stateScript=Join-Path $script:RepoRoot 'integrations/n8n/local-state.mjs'
+    $container=Get-N8nContainer
+    if($container -and $container.State.Running) {
+        $raw=Get-Content -LiteralPath $stateScript -Raw | & docker exec -i --user node $container.Id node -
+    } elseif($Offline) {
+        $volumes=@(& docker volume ls --filter 'name=^supportatos-n8n_n8n_data$' --format '{{.Name}}')
+        if($LASTEXITCODE -ne 0) {throw 'Falha ao consultar volume n8n.'}
+        if($volumes.Count -eq 0) {return $null}
+        # Node apenas le o SQLite. Montagem gravavel permite arquivos auxiliares WAL/SHM,
+        # sem abrir o banco para escrita ou iniciar o servidor/agendador n8n.
+        $raw=Get-Content -LiteralPath $stateScript -Raw | & docker run --rm -i --network none --read-only --user node `
+            --mount 'type=volume,source=supportatos-n8n_n8n_data,target=/home/node/.n8n' `
+            --entrypoint node docker.n8n.io/n8nio/n8n:2.48.8 -
+    } else {return $null}
+    if($LASTEXITCODE -ne 0) {throw 'Falha ao ler metadados n8n; nenhum agendador foi iniciado.'}
+    $state=($raw -join "`n")|ConvertFrom-Json
+    if($state.encryptionKeyHash) {
+        $compose=Get-N8nComposeArguments
+        $config=& docker @compose config --format json 2>$null
+        if($LASTEXITCODE -ne 0) {throw 'Falha ao resolver configuracao n8n; segredos omitidos.'}
+        try {$key=(($config -join "`n")|ConvertFrom-Json).services.n8n.environment.N8N_ENCRYPTION_KEY} catch {throw 'Configuracao n8n invalida; conteudo omitido.'}
+        $sha=[Security.Cryptography.SHA256]::Create()
+        try {$hash=-join($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))|ForEach-Object {$_.ToString('x2')})} finally {$sha.Dispose()}
+        if($hash -ne $state.encryptionKeyHash) {throw 'Chave de criptografia diverge do volume existente; restaure .env.local. Nenhum segredo sera substituido.'}
+    }
+    return $state
+}
+
+function Assert-N8nPreparedFiles {
+    foreach($relative in @('integrations/n8n/.env.local','integrations/n8n/local/api-ca.pem')) {
+        if(-not (Test-Path -LiteralPath (Join-Path $script:RepoRoot $relative) -PathType Leaf)) {throw 'Preparo n8n incompleto. Execute .\setup.ps1 -N8nOnly.'}
+    }
+    $compose=Get-N8nComposeArguments
+    & docker @compose config --quiet 2>$null
+    if($LASTEXITCODE -ne 0) {throw 'Compose n8n invalido ou chave ausente; configuracao e segredos preservados.'}
+    try {
+        $pem=[IO.File]::ReadAllText((Join-Path $script:RepoRoot 'integrations/n8n/local/api-ca.pem'))
+        $bytes=[Convert]::FromBase64String(($pem -replace '-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s',''))
+        $certificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes)
+        try {
+            $san=($certificate.Extensions|Where-Object {$_.Oid.Value -eq '2.5.29.17'}|ForEach-Object {$_.Format($false)}) -join ' '
+            if($certificate.NotAfter -le (Get-Date) -or $certificate.NotBefore -gt (Get-Date) -or $san -notmatch 'host[.]docker[.]internal') {throw 'Certificado local invalido.'}
+        } finally {$certificate.Dispose()}
+    } catch {throw 'CA HTTPS local ausente/invalida/expirada. Execute .\setup.ps1 -N8nOnly; nao desative TLS.'}
+}
+
+function Show-N8nAddresses {
+    Write-Host 'n8n: http://localhost:5678 | Mailpit: http://localhost:8025 | SMTP interno: mailpit:1025'
+}
+
+function Show-N8nDevelopmentDiagnostics {
+    try {
+        Assert-InatividadeDevelopmentDisabled
+        Assert-N8nPreparedFiles
+        $state=Get-N8nLocalState
+        $ready=$true
+        foreach($service in @('n8n','mailpit','mailpit-web')) {
+            $container=Get-N8nContainer $service
+            if(-not $container -or -not $container.State.Running -or $container.State.Health.Status -ne 'healthy') {
+                Write-Host "PENDENTE: $service nao esta saudavel; nenhum servico iniciado." -ForegroundColor Yellow
+                $ready=$false
+            } else {Write-Host "$service saudavel: OK."}
+        }
+        if(-not $state) {return $false}
+        if($state.activeWorkflows -gt 0) {throw 'Ha workflow publicado/ativo; despublique antes do fluxo local de pre-homologacao.'}
+        if(-not $state.ownerReady) {
+            Write-Host 'PENDENTE: crie a conta proprietaria em http://localhost:5678 e repita .\setup.ps1 -N8nOnly.' -ForegroundColor Yellow
+            $ready=$false
+        }
+        if(-not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady) {
+            Write-Host 'PENDENTE: credenciais/workflows incompletos. Execute .\setup.ps1 -N8nOnly.' -ForegroundColor Yellow
+            $ready=$false
+        }
+        Show-N8nAddresses
+        return $ready
+    } catch {Write-Host ("PENDENTE n8n: "+$_.Exception.Message) -ForegroundColor Yellow;return $false}
+}
+
+function Start-N8nDevelopmentInfrastructure {
+    param([switch]$Preparing)
+    Assert-InatividadeDevelopmentDisabled
+    Assert-N8nPreparedFiles
+    $state=Get-N8nLocalState -Offline
+    if($state -and $state.activeWorkflows -gt 0) {throw 'Workflow ativo/publicado encontrado; inicializacao recusada sem executar automacoes.'}
+    if(-not $Preparing -and (-not $state -or -not $state.ownerReady -or -not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady)) {
+        throw 'Preparo n8n incompleto. Execute .\setup.ps1 -N8nOnly; o start nao cria chaves nem importa workflows.'
+    }
+    $compose=Get-N8nComposeArguments
+    # Reutiliza containers existentes: mudancas de configuracao exigem revisao explicita.
+    Invoke-Checked -Command docker -Arguments ($compose+@('up','-d','--no-recreate','--wait','--wait-timeout','120')) -Failure 'Infraestrutura n8n nao ficou saudavel; dados e volumes preservados.' | Out-Host
+    foreach($url in @('http://127.0.0.1:5678/healthz/readiness','http://127.0.0.1:8025/livez')) {
+        $response=Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+        if($response.StatusCode -ne 200) {throw 'Interface local indisponivel apos a inicializacao.'}
+    }
+    Show-N8nAddresses
+}
+
+function Set-N8nAutomationCredential {
+    param([string]$SettingsPath)
+    $container=Get-N8nContainer
+    $scriptPath='/tmp/supportatos-credential-'+[guid]::NewGuid().ToString('N')+'.mjs'
+    try {
+        Invoke-Checked -Command docker -Arguments @('cp',(Join-Path $script:RepoRoot 'integrations/n8n/auth/n8n-credential.mjs'),"$($container.Id):$scriptPath") -Failure 'Falha ao copiar configurador de credencial.' | Out-Host
+        Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | & docker exec -i --user node $container.Id node $scriptPath configure | Out-Host
+        if($LASTEXITCODE -ne 0) {throw 'Credencial existente diverge da chave local; nenhum segredo foi exibido.'}
+    } finally {& docker exec --user root $container.Id rm -f $scriptPath}
+}
+
+function Initialize-N8nDevelopment {
+    Assert-InatividadeDevelopmentDisabled
+    & dotnet dev-certs https --check --trust *> $null
+    if($LASTEXITCODE -ne 0) {
+        Write-Host 'O Windows pode solicitar confianca no certificado HTTPS local.'
+        Invoke-Checked -Command dotnet -Arguments @('dev-certs','https','--trust') -Failure 'Certificado local nao preparado; nao desative TLS.' | Out-Host
+    }
+    & (Join-Path $script:RepoRoot 'integrations/n8n/prepare-local.ps1') | Out-Host
+    Start-N8nDevelopmentInfrastructure -Preparing
+    $state=Get-N8nLocalState
+    if(-not $state.ownerReady) {
+        Write-Host 'ACAO MANUAL: abra http://localhost:5678, crie a conta proprietaria e execute .\setup.ps1 -N8nOnly novamente. Nenhuma senha sera coletada pelo script.' -ForegroundColor Yellow
+        return $false
+    }
+    $settingsPath=Join-Path $script:RepoRoot 'integrations/n8n/local/auth/settings.json'
+    if(-not (Test-Path -LiteralPath $settingsPath) -and $state.apiCredential) {throw 'Credencial n8n existente sem arquivo privado local; restaure o backup. Nenhuma chave sera substituida.'}
+    # Conferir a chave ja armazenada ANTES de configurar qualquer hash nos User Secrets.
+    if($state.apiCredential) {Set-N8nAutomationCredential -SettingsPath $settingsPath}
+    $apiDll=Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/bin/Release/net10.0/SupportAtos.Api.dll'
+    if(-not (Test-Path -LiteralPath $settingsPath) -and -not (Test-Path -LiteralPath $apiDll)) {
+        Invoke-Checked -Command dotnet -Arguments @('build',(Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/SupportAtos.Api.csproj'),'-c','Release','--nologo') -Failure 'Build da API necessario para o gerador de chave falhou.' | Out-Host
+    }
+    & (Join-Path $script:RepoRoot 'integrations/n8n/auth/prepare.ps1') -Configuration Release | Out-Host
+    if(-not $state.apiCredential) {Set-N8nAutomationCredential -SettingsPath $settingsPath}
+    # A importacao SMTP exige a primeira copia SLA sem SMTP; repeticoes preservam a configurada.
+    $state=Get-N8nLocalState
+    if(-not $state.slaExists) {& (Join-Path $script:RepoRoot 'integrations/n8n/import-local.ps1') | Out-Host}
+    & (Join-Path $script:RepoRoot 'integrations/n8n/import-local.ps1') -Mailpit | Out-Host
+    & (Join-Path $script:RepoRoot 'integrations/n8n/inatividade/import-local.ps1') | Out-Host
+    if(-not (Show-N8nDevelopmentDiagnostics)) {throw 'Preparo n8n terminou com pendencias.'}
+    Write-Host 'n8n/Mailpit preparados; workflows desativados, politica de inatividade false; nenhum SMTP ou chamado executado.' -ForegroundColor Green
+    return $true
+}
