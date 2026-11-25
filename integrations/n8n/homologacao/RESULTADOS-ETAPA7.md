@@ -1,0 +1,242 @@
+# Etapa 7 — Homologação final (25/11/2026)
+
+Relatório objetivo da homologação integrada SupportAtos (RF07/RF09 + encerramento por
+inatividade). Execução real, com banco e dados isolados. Nenhum chamado real, credencial
+existente ou workflow ativo foi tocado. Árvore Git mantida limpa (nenhum commit automático).
+
+## 1. Método e estado inicial
+
+- Diagnóstico somente leitura `setup.ps1 -CheckOnly` e `start.ps1 -CheckOnly`: **OK** (código 0),
+  sem restore/instalação/banco/container/segredo/certificado alterados.
+- Infraestrutura principal já saudável: `supportatos-n8n-n8n-1`, `supportatos-n8n-mailpit-1`,
+  `supportatos-n8n-mailpit-web-1`, `supportatos-db` (PostgreSQL 17, `127.0.0.1:5434`).
+- n8n principal: 2 workflows importados e **desativados** (`active=0`), 2 credenciais
+  (Header Auth automação + SMTP Mailpit), **0 execuções** — conferido antes e depois.
+- Política principal `InatividadeCliente`: `Habilitada=false`, `PrazoMinutos=4320` (72h), `Acao=Fechar`
+  (appsettings.json) — inalterada.
+- Testes usaram **banco isolado** dedicado (`127.0.0.1:15432/supportatos_rf09_hml`, container
+  `supportatos-rf09-hml-postgres-hml-1`, volume próprio) e PostgreSQL efêmero em tmpfs (inatividade).
+  O banco principal não recebeu migrations, fixtures ou automações nesta etapa.
+
+## 2. Cenários executados e resultados
+
+| # | Cenário | Resultado | Evidência |
+|---|---------|-----------|-----------|
+| 1 | Preparação/inicialização (setup/start) | **Parcial** — `-CheckOnly` OK; setup/start completos interativos **não** executados (protegem banco/credenciais principais) | saída CheckOnly (código 0) |
+| 2 | Comunicação autenticada n8n↔backend | **Aprovado** — API Key exclusiva; chave ausente/inválida e JWT comum → 401; painel só por JWT | run-integration grupo 2 |
+| 3 | Chamados sintéticos com prazos distintos | **Aprovado** — SA-HML-PROXIMO (2/4 min) e SA-HML-ESTOURADO (1/2 min) criados pelo domínio | fixtures do runner |
+| 4 | Alertas preventivos e de estouro | **Aprovado** — 4 combinações (resposta/resolução × preventivo/estouro) | run-integration grupos 1 e 5 |
+| 5 | Notificações no frontend | **Parcial** — API do painel (paginação, isolamento por usuário, leitura persistida, contador, independência do Email) exercida ponta a ponta; testes de componente React **não** reexecutados (node_modules ausente) | run-integration grupo 3 |
+| 6 | Envio efetivo ao Mailpit | **Aprovado** — 18 mensagens capturadas, destinatários `@rf09.invalid`; outros domínios recusados | Mailpit `:18025` |
+| 7 | Execução periódica dos dois workflows | **Parcial** — gatilhos (SLA 1 min / inatividade 15 min) e lógica validados por CLI/motor real; disparo agendado **não** exercido (ambos permanecem desativados por política) | testes estáticos + harness |
+| 8 | Encerramento automático por inatividade | **Aprovado** — só a fixture vencida fechada; respondida, 71h e outro status preservados; auditoria única | validate-local inatividade |
+| 9 | Ausência de alertas/encerramentos duplicados | **Aprovado** — reexecução idempotente (0 novos alertas/Emails); 401 interrompe; sem duplicar inatividade | run-integration grupo 4; inatividade |
+
+### RF09 (SLA Email) — `run-integration.mjs` (motor n8n real + API real + PostgreSQL + Mailpit)
+`passed=true`, **7/7 grupos**:
+1. Proximidade/estouro de resposta e resolução persistidos; 6 Emails somente ao Mailpit.
+2. Login JWT real; automação exclusiva por API Key; painel exclusivo por JWT.
+3. Paginação, isolamento, leitura persistida e independência do Email.
+4. Reexecução n8n/avaliação idempotente (nenhum novo Email/alerta).
+5. Quatro combinações resposta/resolução × preventivo/estouro; 12 Emails confirmados.
+6. Rejeição SMTP real no Mailpit, falha parcial, espera do backend e recuperação dos mesmos IDs.
+7. Chamado resolvido: 4 Emails cancelados antes do SMTP; histórico do painel preservado.
+
+### Inatividade — `validate-local.ps1` (API real Testing + motor n8n real + PostgreSQL efêmero)
+- HTTPS confiável; chave ausente/inválida 401, portal 403, contrato inválido 400.
+- Política desabilitada encerra sem ação; 3 páginas com lote=1 (inclusive página com 0 fechamentos);
+  1 fechamento sintetico; reexecução sem duplicação; HTTP 401 interrompe.
+- Apenas a fixture vencida fechada; resposta do cliente, prazo <72h e outro status preservados;
+  auditoria única; prazo 72h (4320) confirmado na API.
+
+## 3. Evidências reais (fora do Git)
+
+- Pasta privada da execução RF09:
+  `%LOCALAPPDATA%\SupportAtos\rf09-hml\run-etapa7-20261125150143\`
+  - `integration-result.json` → `passed=true`, 7 provas.
+  - `runner.out.log` → "11 migrations aplicadas"; `client.json`, `shared/ca.pem`, `shared/automation.json`.
+- Backup do banco isolado anterior (antes do reset): `...\run-aa2149f62975465a809ce45b0c4ebc81\rf09_prev_backup.dump` (47 KB).
+- Mailpit de captura: 18 mensagens, todas `@rf09.invalid` (agente/supervisor).
+- Saídas dos testes estáticos: SLA 18/18, inatividade 9/9.
+
+## 4. Problemas encontrados (defeitos de harness, não de produto)
+
+1. **Contagem de migrations fixa (9) no harness RF09.** `HomologacaoRunner.cs` exigia exatamente
+   9 migrations; o código atual tem **11** (a migration `20261124192148_ConfiguracaoAdministrativaSla`,
+   do RF07/UC07a, foi mesclada depois do harness). O runner abortava antes de tocar o banco.
+   - Correção proposta (mínima, só no harness): usar `migrations.Length` dinâmico em vez de `9`.
+   - Nesta homologação a correção foi aplicada **temporariamente** para executar e depois **revertida**;
+     a árvore ficou limpa. A correção definitiva deve ser versionada pelos mantenedores.
+2. **`bridge.key` não é gerado por nenhum script.** `api-bridge`/`bridge-worker` exigem
+   `shared/bridge.key`, mas nenhum passo o cria (foi feito manualmente na homologação anterior).
+   Sem ele, o Docker cria um diretório no mount e o worker falha (EISDIR). A reprodução no
+   RESULTADOS.md não documenta esse passo.
+   - Correção proposta: gerar o segredo (ex.: 32 bytes hex) na preparação da pasta privada.
+
+Observação: os defeitos acima são do **harness de homologação/teste**, não do produto (API, domínio,
+migrations e workflows estão íntegros e passaram).
+
+## 5. Situação final
+
+- **RF07 (configuração administrativa de SLA):** migration `ConfiguracaoAdministrativaSla` presente e
+  aplicada no banco principal (11 migrations). Não exercida funcionalmente nesta etapa (escopo RF09/inatividade).
+- **RF09 (SLA Email):** **homologado** em ambiente isolado (7/7 grupos, `passed=true`), com ressalva de
+  execução via CLI/motor real (não pelo agendador).
+- **Encerramento por inatividade:** **homologado** em ambiente isolado (fechamento único, idempotente,
+  prazo 72h). Política principal permanece `Habilitada=false`.
+
+## 6. Pendências para considerar a integração homologada
+
+1. Versionar as duas correções do harness (contagem dinâmica de migrations; geração de `bridge.key`).
+2. Executar setup/start **completos** interativos em janela autorizada (aplicam migrations/bootstrap no
+   banco principal) — não feito para preservar dados/credenciais.
+3. Reexecutar os testes de componente React (`SlaNotifications.test.tsx`, `api.test.ts`) com `npm ci`.
+4. Exercitar o **disparo agendado** real (publicar temporariamente cada gatilho em ambiente isolado) para
+   cobrir o item "execução periódica" de ponta a ponta.
+5. Inspeção visual do painel no navegador (prova UI→API→DB→n8n→Mailpit) — não realizada.
+6. Garantia de entrega SMTP "exatamente uma vez" não existe (queda após aceitação e antes da confirmação
+   pode duplicar na retomada); avaliar provedor com idempotência por `entregaId` se exigido.
+
+## 7. Restauração do estado
+
+- Contêineres isolados (`postgres-hml`, `mailpit`, `capture-access`, `api-bridge`) **parados** (Exited),
+  volumes preservados; processos de runner/bridge encerrados; portas 17177/17178/17179/15432/18025/11025 livres.
+- Serviços principais intactos e saudáveis (n8n, mailpit, mailpit-web, supportatos-db).
+- n8n principal: 2 workflows desativados, 2 credenciais, **0 execuções** (inalterado).
+- Política de inatividade principal inalterada (`Habilitada=false`, 4320 min).
+- Árvore Git limpa; **nenhum commit** realizado.
+
+---
+
+# Etapa 7B — Ajustes finais e validação complementar (25/11/2026)
+
+Complemento da Etapa 7. Foco: correções do harness, setup/start, testes do frontend,
+prova de disparo periódico e (pendente) validação visual. Dados/credenciais/configurações
+principais preservados; automações apenas em ambiente isolado; estado restaurado ao final.
+
+## 7B.1 Correção da contagem de migrations (defeito do harness)
+- `HomologacaoRunner.cs`: a contagem fixa `!= 9` foi substituída por **contagem dinâmica**
+  (`expected = GetMigrations().Length`), preservando as validações: recusa de schema parcial
+  (`applied != 0 && applied != expected`), banco não vazio antes de migrar, e reconferência do
+  total aplicado após `MigrateAsync`. Agora aceita o schema atual (11 migrations) sem burlar
+  nenhuma checagem. Build do runner: 0 erros/0 avisos. **Correção permanente mantida na árvore.**
+
+## 7B.2 Preparação segura de `shared/bridge.key` (automatizada)
+- Novo `integrations/n8n/homologacao/prepare-bridge-key.ps1`: gera segredo aleatório de 32 bytes
+  (64 hex) com RNG criptográfico quando ausente, **sem exibir/versionar** o valor, idempotente,
+  corrige `bridge.key` deixado como diretório por mount Docker e restringe a ACL ao usuário atual.
+- Validado: gerou arquivo de 64 bytes (não diretório), valor não exposto. Uso documentado no cabeçalho.
+
+## 7B.3 setup.ps1 e start.ps1
+- `setup.ps1 -CheckOnly` e `start.ps1 -CheckOnly`: **OK** (código 0), sem alterações.
+- `setup.ps1 -N8nOnly`: **OK** — idempotente; preservou `.env.local`/chave de criptografia,
+  reutilizou containers (`--no-recreate`), conferiu credencial Header Auth e SMTP, preservou os
+  2 workflows (mesmos IDs, `active=false`, `published=false`, `executionsCreated=0`), inatividade
+  com intervalo 15 min. Nenhum SMTP/chamado executado.
+- `start.ps1 -Service N8n`: **OK** — reutilizou containers, todos saudáveis, readiness 200.
+- **Limitação:** `setup.ps1` completo (migrations/bootstrap no banco principal) e `start.ps1`
+  padrão (abre janelas da API+frontend) são **interativos** e recusam I/O redirecionado
+  (`IsInputRedirected`); não foram executados para preservar banco/credenciais reais. Comandos do
+  operador: `.\setup.ps1` (confirmar `MIGRAR ...`) e `.\start.ps1`.
+
+## 7B.4 Frontend — npm ci + testes SLA
+- `npm ci` concluído (284 pacotes). `npx vitest run src/components/SlaNotifications.test.tsx
+  src/api.test.ts`: **22/22 aprovados** (~59 s).
+
+## 7B.5 Prova de disparo PERÓDICO real (ambiente isolado)
+- n8n real (imagem 2.48.8) em container isolado, com os **workflows reais importados e ativos**
+  (`active=1`), agendador real (`n8n start`), falando com a API isolada (HTTPS, CA própria) e
+  Mailpit. **Sem** gatilho manual. Banco de execuções extraído (checkpoint limpo):
+  - `rf09PeriodicSla` success em **18:35:38** e **18:36:38 UTC** → intervalo de **60 s** (SLA 1 min).
+  - `rf09PeriodicIna` success em **18:35:38 UTC** → ~**15 min** após o início do agendador (18:20).
+  - Mailpit recebeu **12 e-mails** automaticamente durante os disparos.
+- Conclusão: o agendador do n8n dispara os dois workflows nos intervalos configurados, de forma real.
+
+## 7B.6 Validação visual do frontend — PENDENTE (confirmação manual do Windows)
+- A validação visual exige que o navegador confie na CA efêmera da API isolada
+  (`CN=localhost`, self-signed, em `shared/ca.pem`). A instalação no repositório Raiz do Windows
+  dispara um **consentimento manual** do Windows, que **não foi contornado** (nada foi instalado).
+- **Certificado verificado (somente leitura):** Subject/Issuer `CN=localhost` (IsCA), thumbprint
+  `7DF5FC49F99AEA841B521D50C78F8BFC7EFC1261`, SAN `localhost, host.docker.internal, 127.0.0.1`,
+  validade 24–27/11/2026. É a CA **da homologação isolada do SupportAtos** (gerada por
+  `HomologacaoRunner`), **distinta** do certificado dev .NET confiável (`5BBEE918…`) e sem relação
+  com produção. Confirmado: **nada foi instalado** (thumbprint ausente do repositório Raiz).
+- **Procedimento manual exato (se autorizado):** com a stack isolada no ar e a pasta privada da
+  execução (`$run`), executar e **aceitar o diálogo do Windows**:
+  `certutil -user -addstore -f Root "$run\shared\ca.pem"`
+  Depois: `src/frontend/.env.local` com `VITE_API_URL=https://localhost:17177`, subir o Vite em
+  `https://localhost:15173` (`npm run dev -- --port 15173`), logar `agente@rf09.invalid` e capturar
+  o painel de notificações. Ao final, remover a CA (`certutil -user -delstore Root
+  7DF5FC49F99AEA841B521D50C78F8BFC7EFC1261`) e o `.env.local`.
+- **Não aprovado visualmente** nesta rodada (pende a confirmação acima). Comportamento do painel já
+  coberto por 22 testes de componente + API E2E (Etapa 7).
+
+## 7B.7 Estado restaurado e Git
+- Runner/containers isolados parados; `periodic` removido; portas 17177/17179/15432/18025 livres;
+  `.env.local` removido; **CA não instalada**.
+- n8n principal intacto: 2 workflows desativados, 2 credenciais, **0 execuções**.
+- Git: `HomologacaoRunner.cs` (correção permanente) + `prepare-bridge-key.ps1`, `periodic-n8n.mjs`,
+  `RESULTADOS-ETAPA7.md` (novos, não versionados). **Nenhum commit.**
+
+## 7B.8 Pendências restantes
+1. Confirmação manual da CA (7B.6) para concluir a prova visual.
+2. setup/start completos interativos em janela autorizada (7B.3).
+3. Garantia SMTP "exatamente uma vez" (provedor com idempotência) — não resolvido (fora de escopo).
+
+---
+
+# Etapa 7C — Ajustes pontuais pós-revisão (25/11/2026)
+
+Ajustes solicitados após revisão da integração. Sem alterar regras de negócio do SLA, endpoints,
+banco principal ou dados existentes. Workflows principais **não** ativados. Nenhum commit.
+
+## 7C.1 Inicialização com automação ativa (separada da pré-homologação)
+- `Development.N8n.ps1`: nova `Get-ActiveAutomationAuthorization` (marcador gitignored
+  `.supportatos-automation-active.local` com "AUTORIZADO" **ou** `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION`
+  em 1/true/sim/yes). `Assert-InatividadeDevelopmentDisabled` agora aceita `-Strict`; `setup`
+  (preparo) permanece **estrito**; `start` (cotidiano) respeita a autorização.
+- `Start-N8nDevelopmentInfrastructure`/`Show-N8nDevelopmentDiagnostics`: workflows ativos só são
+  recusados **sem** autorização. Com autorização, emite AVISO e permite iniciar/reiniciar.
+- `.gitignore`: marcador ignorado. **Verificado:** sem marcador → CheckOnly OK (padrão seguro);
+  com marcador → AVISO de automação autorizada; marcador removido ao final.
+
+## 7C.2 Mailpit — captura de usuários cadastrados
+- `compose.local.yaml`: `MP_SMTP_ALLOWED_RECIPIENTS` vazio por padrão (qualquer domínio cadastrado),
+  configurável por ambiente. Isolamento mantido por `MP_SMTP_RELAY_ALL=false`,
+  `MP_SMTP_FORWARD_CONFIG=""` e rede interna `mail_capture`. `config --quiet` OK.
+
+## 7C.3 Pré-requisitos .NET por modo
+- `Development.Common.ps1`: novo `-SkipDotnet` e `Test-DotnetSdkBasic` (só SDK 10+).
+  `setup -N8nOnly` exige SDK básico (dev-certs/keygen); `start -Service N8n` **não** exige .NET;
+  setup completo/start da API exigem verificação completa.
+- **Verificado:** `setup -N8nOnly -CheckOnly` OK ("runtimes/EF não exigidos"); `start -Service N8n
+  -CheckOnly` OK ("Git, Docker... e Node.js"); `setup -CheckOnly` e `start -CheckOnly` completos OK.
+
+## 7C.4 Correspondência do certificado
+- `prepare-local.ps1`: após exportar, compara o thumbprint de `api-ca.pem` com o certificado .NET
+  selecionado (API) e, se existir, com `supportatos-frontend.pem`.
+- **Verificado:** "Certificado exportado confere com o da API (thumbprint 5BBEE918…)".
+
+## 7C.5 `prepare-bridge-key.ps1`
+- Valida formato (64 hex) do segredo existente (regenera se inválido) e **confere o retorno do
+  `icacls`** (falha se ≠ 0).
+- **Verificado:** gera 64 hex; preserva válido; regenera inválido; ACL aplicada.
+
+## 7C.6 Limpeza do harness periódico
+- `periodic-n8n.mjs`: remove `credentials.json` (plaintext) após importar e nos handlers de
+  saída/SIGTERM/SIGINT; remove também `sla.json`/`ina.json`. `node --check` OK.
+
+## 7C.7 Testes relevantes executados
+- `node --test` SLA **18/18** e inatividade **9/9**.
+- `setup.ps1 -CheckOnly`, `setup.ps1 -N8nOnly -CheckOnly`, `start.ps1 -CheckOnly`,
+  `start.ps1 -Service N8n -CheckOnly`: todos exit 0.
+- `prepare-local.ps1` (cert match) e `prepare-bridge-key.ps1` (gera/preserva/regenera): OK.
+- Parse PowerShell de todos os scripts alterados e `node --check` do harness: OK.
+
+## 7C.8 Arquivos alterados / novos
+- Alterados: `scripts/Development.Common.ps1`, `integrations/n8n/Development.N8n.ps1`,
+  `start.ps1`, `integrations/n8n/compose.local.yaml`, `integrations/n8n/prepare-local.ps1`,
+  `.gitignore`, `integrations/n8n/FLUXO-OFICIAL.md`.
+- Já da 7B: `HomologacaoRunner.cs` (correção permanente), `prepare-bridge-key.ps1`,
+  `periodic-n8n.mjs`, `RESULTADOS-ETAPA7.md`.
+- **Nenhum commit.** Estado dos serviços/credenciais/workflows principais preservado.

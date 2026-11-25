@@ -53,7 +53,10 @@ services:
       MP_MAX_MESSAGES: "0"
       MP_DISABLE_VERSION_CHECK: "true"
       MP_SMTP_DISABLE_RDNS: "true"
-      MP_SMTP_ALLOWED_RECIPIENTS: '@supportatos[.]invalid$$'
+      # Captura local de alertas de QUALQUER usuario cadastrado (dominios reais). O isolamento
+      # e garantido por nao haver relay/forward (abaixo) e pela rede interna mail_capture; nada
+      # e encaminhado para fora. Restrinja via env MP_SMTP_ALLOWED_RECIPIENTS (regex) se preciso.
+      MP_SMTP_ALLOWED_RECIPIENTS: "${MP_SMTP_ALLOWED_RECIPIENTS:-}"
       MP_SMTP_IGNORE_REJECTED_RECIPIENTS: "false"
       MP_SMTP_MAX_RECIPIENTS: "1"
       MP_SMTP_RELAY_CONFIG: ""

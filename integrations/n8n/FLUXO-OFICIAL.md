@@ -72,3 +72,30 @@ sua chave do backup: o preparo recusa gerar outra e perder acesso as credenciais
 
 Nenhuma acao manual pendente nesta maquina: a conta proprietaria ja existe. Em uma
 instalacao nova, sua criacao pela interface e o unico passo interativo adicional.
+
+## Ajustes pos-revisao (autorizacao, captura, prerequisitos, certificado)
+
+- **Inicializacao com automacao ativa, separada da pre-homologacao.** As protecoes de
+  pre-homologacao (workflows desativados, `InatividadeCliente.Habilitada=false`) continuam
+  ativas por padrao e sao **sempre estritas no `setup`** (preparo). Na inicializacao cotidiana
+  (`start`), a aplicacao pode iniciar/reiniciar com workflows publicados e politica de
+  inatividade habilitada mediante **autorizacao explicita e persistente**, por uma de duas formas:
+  - arquivo marcador gitignored na raiz `.supportatos-automation-active.local` contendo a palavra
+    `AUTORIZADO`; ou
+  - variavel de ambiente `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION` em `1/true/sim/yes`.
+  Sem autorizacao, o comportamento seguro permanece (recusa workflows ativos/politica habilitada).
+  `setup -N8nOnly` e a preparacao ignoram a autorizacao e seguem estritos.
+
+- **Captura de e-mails para usuarios cadastrados.** O Mailpit local passa a aceitar destinatarios
+  de qualquer dominio cadastrado (`MP_SMTP_ALLOWED_RECIPIENTS` vazio por padrao, configuravel por
+  ambiente). O isolamento e mantido por nao haver relay/forward (`MP_SMTP_RELAY_ALL=false`,
+  `MP_SMTP_FORWARD_CONFIG=""`) e pela rede interna `mail_capture`; nada e encaminhado para fora.
+
+- **Prerequisitos .NET por modo.** `setup -N8nOnly` exige apenas um SDK .NET 10+ selecionavel
+  (usado por dev-certs e, em instalacao nova, o gerador de API Key), sem exigir runtimes/EF.
+  O `start -Service N8n` (exclusivo) **nao exige .NET**. O setup completo e o start da API exigem
+  a verificacao completa (SDK, runtimes 10, EF fixado e avaliacao do projeto).
+
+- **Correspondencia do certificado.** `prepare-local.ps1` confere se o `local/api-ca.pem` exportado
+  corresponde ao certificado .NET usado pela API (mesmo thumbprint) e, quando existe, ao par do
+  frontend (`supportatos-frontend.pem`), falhando se divergirem.

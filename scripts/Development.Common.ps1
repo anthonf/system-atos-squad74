@@ -157,13 +157,25 @@ function Test-DotnetCompatibility {
     }
 }
 
+function Test-DotnetSdkBasic {
+    # Verificacao minima para -N8nOnly: exige apenas um SDK .NET 10+ selecionavel
+    # (usado para dev-certs e, em instalacao nova, o gerador de API Key). Nao exige
+    # runtimes/ASP.NET, EF ou avaliacao do projeto, que so o setup completo/start da API usam.
+    $selected = & dotnet --version
+    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel selecionar um SDK. Confira PATH e eventual global.json.' }
+    $sdk = Get-DotnetSdkSupport ([string]$selected)
+    if ($sdk.IsPreview) { Write-Host "AVISO: SDK $($sdk.Version) Preview selecionado; permitido. Recomendacao: .NET 10 estavel." -ForegroundColor Yellow }
+    Write-Host "SDK $($sdk.Version) disponivel (modo n8n: runtimes/EF nao exigidos)." -ForegroundColor Green
+}
+
 function Test-DevelopmentPrerequisites {
-    param([switch]$N8nOnly)
+    param([switch]$N8nOnly, [switch]$SkipDotnet)
     if(-not $N8nOnly) {Initialize-SupportAtosDbPort}
     $failures = [System.Collections.Generic.List[string]]::new()
     if ($env:OS -ne 'Windows_NT') { $failures.Add('Use Windows/PowerShell para este setup.') }
     $commands=@('git','docker','node')
-    if(-not $N8nOnly) {$commands+=@('dotnet','npm')}
+    if(-not $SkipDotnet) {$commands+=@('dotnet')}
+    if(-not $N8nOnly) {$commands+=@('npm')}
     foreach ($name in $commands) {
         if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { $failures.Add("Instale $name e reabra o terminal.") }
     }
@@ -171,8 +183,8 @@ function Test-DevelopmentPrerequisites {
         & git -C $script:RepoRoot rev-parse --is-inside-work-tree 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { $failures.Add('Execute em um clone Git valido do SupportAtos.') }
     }
-    if (-not $N8nOnly -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-        try { Test-DotnetCompatibility }
+    if (-not $SkipDotnet -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        try { if($N8nOnly) {Test-DotnetSdkBasic} else {Test-DotnetCompatibility} }
         catch { $failures.Add($_.Exception.Message) }
     }
     if (Get-Command node -ErrorAction SilentlyContinue) {
@@ -204,7 +216,8 @@ function Test-DevelopmentPrerequisites {
     if (-not $N8nOnly -and $env:COMPOSE_PROJECT_NAME -and $env:COMPOSE_PROJECT_NAME -ne 'backend') { $failures.Add('COMPOSE_PROJECT_NAME seleciona outro projeto. Revise o override antes de continuar.') }
     foreach ($failure in $failures) { Write-Host "PENDENTE: $failure" -ForegroundColor Yellow }
     if ($failures.Count -gt 0) { throw 'Pre-requisitos incompletos. Nenhuma alteracao foi realizada; corrija os itens e execute -CheckOnly novamente.' }
-    if($N8nOnly) {Write-Host 'Git, Docker Linux/Compose local e Node.js: OK.' -ForegroundColor Green}
+    if($SkipDotnet) {Write-Host 'Git, Docker Linux/Compose local e Node.js: OK.' -ForegroundColor Green}
+    elseif($N8nOnly) {Write-Host 'Git, Docker Linux/Compose local, Node.js e SDK .NET 10+: OK.' -ForegroundColor Green}
     else {Write-Host 'Git, Docker Linux/Compose, SDK .NET 10+, Node.js e npm: OK.' -ForegroundColor Green}
 }
 

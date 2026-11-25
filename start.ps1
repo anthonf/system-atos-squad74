@@ -32,7 +32,7 @@ $previousUrls = $env:ASPNETCORE_URLS
 $previousConnectionEnvironment = Get-ProcessConnectionEnvironment
 $previousDbPort = $env:SUPPORTATOS_DB_PORT
 try {
-    Test-DevelopmentPrerequisites -N8nOnly:($Service -eq 'N8n')
+    Test-DevelopmentPrerequisites -N8nOnly:($Service -eq 'N8n') -SkipDotnet:($Service -eq 'N8n')
     if ($CheckOnly) {
         $ready=$true
         if($Service -ne 'N8n') {$ready=Show-DevelopmentConnectionDiagnostics}

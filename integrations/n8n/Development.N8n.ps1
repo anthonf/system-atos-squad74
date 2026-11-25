@@ -26,7 +26,27 @@ function Get-N8nContainer {
     return $container
 }
 
+function Get-ActiveAutomationAuthorization {
+    # Autorizacao explicita e persistente para iniciar/reiniciar a aplicacao com workflows
+    # publicados e politica de inatividade habilitada. Padrao seguro: sem autorizacao, as
+    # protecoes de pre-homologacao continuam ativas. Fontes aceitas (qualquer uma):
+    #   - arquivo marcador gitignored contendo a palavra "AUTORIZADO";
+    #   - variavel de ambiente SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION em 1/true/sim/yes.
+    $marker = Join-Path $script:RepoRoot '.supportatos-automation-active.local'
+    if (Test-Path -LiteralPath $marker -PathType Leaf) {
+        $token = [string](Get-Content -LiteralPath $marker -Raw -ErrorAction SilentlyContinue)
+        if ($token -match '(?i)AUTORIZAD') { return $true }
+    }
+    $flag = [string]$env:SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION
+    if ($flag -and (@('1','true','sim','yes') -contains $flag.Trim().ToLowerInvariant())) { return $true }
+    return $false
+}
+
 function Assert-InatividadeDevelopmentDisabled {
+    param([switch]$Strict)
+    # -Strict impoe Habilitada=false (usado na preparacao/setup). Sem -Strict, a verificacao
+    # respeita a autorizacao persistente: com autorizacao, a politica pode estar habilitada.
+    $authorized = (-not $Strict) -and (Get-ActiveAutomationAuthorization)
     $paths=@((Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/appsettings.json'),
         (Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/appsettings.Development.json'),(Get-ApiSecretsPath))
     foreach($path in $paths) {
@@ -37,16 +57,17 @@ function Assert-InatividadeDevelopmentDisabled {
         $nested=$null
         if($section) {$nested=$section.Value.PSObject.Properties['Habilitada']}
         foreach($property in @($flat,$nested)) {
-            if($null -ne $property -and [string]$property.Value -ine 'false') {throw 'InatividadeCliente.Habilitada deve permanecer false ate a homologacao; nenhum valor foi substituido.'}
+            if($null -ne $property -and [string]$property.Value -ine 'false' -and -not $authorized) {throw 'InatividadeCliente.Habilitada deve permanecer false ate a homologacao; nenhum valor foi substituido.'}
         }
     }
     foreach($scope in @('Process','User','Machine')) {
         foreach($entry in [Environment]::GetEnvironmentVariables($scope).GetEnumerator()) {
-            if([string]$entry.Key -imatch '^(ASPNETCORE_|DOTNET_)?InatividadeCliente(__|:)Habilitada$' -and [string]$entry.Value -ine 'false') {
+            if([string]$entry.Key -imatch '^(ASPNETCORE_|DOTNET_)?InatividadeCliente(__|:)Habilitada$' -and [string]$entry.Value -ine 'false' -and -not $authorized) {
                 throw "Override de inatividade habilitada em $scope; corrija a configuracao antes de iniciar."
             }
         }
     }
+    if($authorized) {Write-Host 'AVISO: automacao ativa autorizada (marcador local ou SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION). Workflows publicados e politica de inatividade habilitada sao permitidos na inicializacao cotidiana.' -ForegroundColor Yellow}
 }
 
 function Get-N8nLocalState {
@@ -115,7 +136,7 @@ function Show-N8nDevelopmentDiagnostics {
             } else {Write-Host "$service saudavel: OK."}
         }
         if(-not $state) {return $false}
-        if($state.activeWorkflows -gt 0) {throw 'Ha workflow publicado/ativo; despublique antes do fluxo local de pre-homologacao.'}
+        if($state.activeWorkflows -gt 0 -and -not (Get-ActiveAutomationAuthorization)) {throw 'Ha workflow publicado/ativo; despublique antes do fluxo local de pre-homologacao ou autorize explicitamente a automacao ativa.'}
         if(-not $state.ownerReady) {
             Write-Host 'PENDENTE: crie a conta proprietaria em http://localhost:5678 e repita .\setup.ps1 -N8nOnly.' -ForegroundColor Yellow
             $ready=$false
@@ -131,10 +152,13 @@ function Show-N8nDevelopmentDiagnostics {
 
 function Start-N8nDevelopmentInfrastructure {
     param([switch]$Preparing)
-    Assert-InatividadeDevelopmentDisabled
+    # Na preparacao (setup) as protecoes de pre-homologacao sao estritas; na inicializacao
+    # cotidiana (start) a autorizacao persistente libera workflows publicados/politica ativa.
+    $authorized = (-not $Preparing) -and (Get-ActiveAutomationAuthorization)
+    Assert-InatividadeDevelopmentDisabled -Strict:$Preparing
     Assert-N8nPreparedFiles
     $state=Get-N8nLocalState -Offline
-    if($state -and $state.activeWorkflows -gt 0) {throw 'Workflow ativo/publicado encontrado; inicializacao recusada sem executar automacoes.'}
+    if($state -and $state.activeWorkflows -gt 0 -and -not $authorized) {throw 'Workflow ativo/publicado encontrado; inicializacao recusada sem autorizacao explicita da automacao ativa.'}
     if(-not $Preparing -and (-not $state -or -not $state.ownerReady -or -not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady)) {
         throw 'Preparo n8n incompleto. Execute .\setup.ps1 -N8nOnly; o start nao cria chaves nem importa workflows.'
     }
@@ -160,7 +184,7 @@ function Set-N8nAutomationCredential {
 }
 
 function Initialize-N8nDevelopment {
-    Assert-InatividadeDevelopmentDisabled
+    Assert-InatividadeDevelopmentDisabled -Strict
     & dotnet dev-certs https --check --trust *> $null
     if($LASTEXITCODE -ne 0) {
         Write-Host 'O Windows pode solicitar confianca no certificado HTTPS local.'

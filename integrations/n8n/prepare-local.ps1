@@ -21,6 +21,27 @@ $pem = "-----BEGIN CERTIFICATE-----`n" +
     "`n-----END CERTIFICATE-----`n"
 [IO.File]::WriteAllText((Join-Path $localDirectory 'api-ca.pem'), $pem, [Text.UTF8Encoding]::new($false))
 
+# Confere se o certificado exportado para o n8n corresponde ao utilizado pela API.
+# 1) deve ser exatamente o certificado .NET selecionado (mesmo que a API serve via Kestrel);
+# 2) se o par do frontend existir, deve ser o mesmo dev-cert (mesma cadeia confiavel).
+function Get-PemThumbprint([string]$Path) {
+    $body = (Get-Content -LiteralPath $Path -Raw) -replace '-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s', ''
+    $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($body))
+    try { return $cert.Thumbprint } finally { $cert.Dispose() }
+}
+$exportedThumb = Get-PemThumbprint (Join-Path $localDirectory 'api-ca.pem')
+if ($exportedThumb -ne $certificate.Thumbprint) {
+    throw 'api-ca.pem nao corresponde ao certificado .NET selecionado para a API; o n8n nao confiaria na API.'
+}
+$frontendPem = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.aspnet/https/supportatos-frontend.pem'
+if (Test-Path -LiteralPath $frontendPem) {
+    $frontendThumb = Get-PemThumbprint $frontendPem
+    if ($frontendThumb -ne $certificate.Thumbprint) {
+        throw 'O par do frontend (supportatos-frontend.pem) diverge do certificado exportado; API e n8n confiariam em cadeias diferentes.'
+    }
+}
+Write-Host "Certificado exportado confere com o da API (thumbprint $exportedThumb)." -ForegroundColor Green
+
 $environmentFile = Join-Path $PSScriptRoot '.env.local'
 if (-not (Test-Path -LiteralPath $environmentFile)) {
     $existingVolumes=@(& docker volume ls --filter 'name=^supportatos-n8n_n8n_data$' --format '{{.Name}}')
