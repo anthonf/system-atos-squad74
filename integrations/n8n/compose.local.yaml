@@ -1,0 +1,46 @@
+# Infraestrutura local independente: nao recria o PostgreSQL do projeto backend.
+name: supportatos-n8n
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.48.8
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      TZ: America/Maceio
+      GENERIC_TIMEZONE: America/Maceio
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Configure a chave em integrations/n8n/.env.local}
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://localhost:5678
+      # Somente para a interface HTTP restrita ao loopback.
+      N8N_SECURE_COOKIE: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "1"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      SUPPORTATOS_API_BASE_URL: ${SUPPORTATOS_API_BASE_URL:-https://host.docker.internal:7099}
+      NODE_EXTRA_CA_CERTS: /opt/supportatos/api-ca.pem
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Somente certificado PUBLICO; nunca montar a chave privada da API.
+      - type: bind
+        source: ./local/api-ca.pem
+        target: /opt/supportatos/api-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+volumes:
+  n8n_data:

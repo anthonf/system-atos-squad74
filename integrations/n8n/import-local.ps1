@@ -1,0 +1,25 @@
+#Requires -Version 5.1
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+Push-Location $repo
+try {
+    # Impede importar uma fonte divergente do gerador oficial.
+    & node integrations/n8n/build-workflow.mjs --check
+    if ($LASTEXITCODE -ne 0) { throw 'Workflow fonte divergente do gerador.' }
+    $compose = @('compose','--env-file','integrations/n8n/.env.local','-f','integrations/n8n/compose.local.yaml')
+    $container = & docker @compose ps --status running -q n8n
+    if ($LASTEXITCODE -ne 0 -or -not $container -or @($container).Count -ne 1) { throw 'Esperada uma instancia n8n local em execucao.' }
+    $scriptPath = '/tmp/supportatos-import-' + [guid]::NewGuid().ToString('N') + '.mjs'
+    try {
+        & docker cp integrations/n8n/import-local.mjs "${container}:$scriptPath"
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao copiar importador para o container.' }
+        Get-Content integrations/n8n/supportatos-sla-email.workflow.json -Raw |
+            & docker exec -i --user node $container node $scriptPath
+        if ($LASTEXITCODE -ne 0) { throw 'Importacao/validacao recusada. Confira a mensagem acima; nenhum workflow foi executado.' }
+    } finally {
+        # docker cp cria o arquivo como root; remove apenas este arquivo de codigo publico.
+        & docker exec --user root $container rm -f $scriptPath
+    }
+} finally { Pop-Location }

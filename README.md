@@ -106,6 +106,10 @@ A validação usa `dotnet --version` dentro do checkout, respeitando PATH e even
 
 O único Compose oficial é [src/backend/docker-compose.yml](src/backend/docker-compose.yml): PostgreSQL 17, publicação `127.0.0.1:${SUPPORTATOS_DB_PORT:-5433}:5432` (porta HOST configurável, porta interna fixa `5432`), healthcheck e volume persistente em `/var/lib/postgresql/data`. Sobe somente o banco; API e frontend rodam no host.
 
+O n8n self-hosted local possui um [Compose complementar e instrucoes proprias](integrations/n8n/LOCAL.md),
+com interface em `http://localhost:5678`, volume exclusivo e HTTPS para a API no host.
+Sua inicializacao e independente do banco e nao importa workflows nem configura SMTP.
+
 Serviço/container `supportatos-db` e chave de volume `supportatos-db-data` foram preservados. Com o projeto padrão `backend`, o volume existente é **`backend_supportatos-db-data`**. Não mudar `-p`, `COMPOSE_PROJECT_NAME`, diretório do Compose ou usar outro Compose sem conferir a identidade do volume. Outro projeto pode selecionar outro volume e aparentar perda dos dados.
 
 [Db.SuporteAtos/docker-compose.yml](src/backend/Db.SuporteAtos/docker-compose.yml) é legado e não deve ser executado no onboarding. Disputa container/porta, seleciona outro volume e inicializa SQL histórico incompatível com o fluxo EF. Está preservado para referência.
