@@ -255,4 +255,19 @@ describe('UserAdmin — cadastro de funcionários', () => {
     await Promise.resolve();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
+  it('busca e ordena os funcionários retornados pela API', async () => {
+    vi.mocked(listarFuncionarios).mockResolvedValue([
+      { id: 1, nome: 'Zelia', email: 'zelia@atos.com', papel: 'Agente', situacao: 'Ativa' },
+      { id: 2, nome: 'Ana', email: 'ana@atos.com', papel: 'Supervisor', situacao: 'Pendente' },
+    ]);
+    renderAdmin();
+    expect(await screen.findByText('Zelia')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('users.name') }));
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Ana');
+    fireEvent.change(screen.getByRole('searchbox', { name: i18n.t('users.searchAria') }), { target: { value: 'zelia@' } });
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument();
+    expect(screen.getByText('Zelia')).toBeInTheDocument();
+  });
+
 });

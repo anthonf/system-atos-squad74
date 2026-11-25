@@ -1,5 +1,11 @@
 // Textos da interface em português (idioma base). Os demais idiomas seguem exatamente esta estrutura.
 const pt = {
+  grid: {
+    rowsPerPage: 'Linhas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
+    pagination: { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' },
+    selectAll: 'Selecionar todos desta página', selectRow: 'Selecionar chamado {{id}}', actions: 'Ações', removeFilter: 'Remover filtro {{name}}',
+  },
+  columns: { button: 'Colunas', title: 'Colunas visíveis', restore: 'Restaurar padrão' },
   slaAdmin: {
     "title": "Configuração de SLA",
     "create": "Nova regra",
@@ -108,6 +114,9 @@ const pt = {
     secure: 'Seus dados são enviados apenas para ativar o acesso.',
   },
   nav: {
+    services: 'SERVIÇOS',
+    groups: { support: 'Suporte', admin: 'Administrativo' },
+    userMenu: 'Menu do usuário {{name}}',
     queue: 'Fila de atendimento', myTickets: 'Meus chamados', reports: 'Relatórios', users: 'Cadastro de usuários',
     secure: 'Ambiente seguro', themeDark: 'Tema escuro', themeLight: 'Tema claro', logout: 'Sair',
     closeMenu: 'Fechar menu', openMenu: 'Abrir menu', breadcrumbRoot: 'Central de atendimento',
@@ -124,6 +133,8 @@ const pt = {
     ticketRegistered: 'Chamado {{id}} registrado com sucesso.', now: 'agora',
   },
   tickets: {
+    applyFilters: 'Aplicar',
+    exported: '{{n}} chamados exportados.',
     eyebrowClient: 'Central de atendimento', eyebrowTeam: 'Operação de suporte',
     titleClient: 'Meus chamados', titleTeam: 'Fila de atendimento',
     subtitleClient: 'Acompanhe o andamento, o SLA e as atualizações dos seus chamados.',
@@ -145,6 +156,7 @@ const pt = {
     pagination: { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' },
     clearFilters: 'Limpar filtros',
     table: {
+      opened: 'Aberto em',
       label: 'Chamados', ticket: 'Chamado', categoryProduct: 'Categoria e produto', company: 'Empresa',
       priority: 'Prioridade', agent: 'Agente', status: 'Status', noAgent: 'Sem agente',
     },
@@ -219,6 +231,8 @@ const pt = {
     violatedTitle: 'Chamados com SLA violado', noViolated: 'Nenhuma violação de SLA registrada.',
   },
   users: {
+    searchPlaceholder: 'Buscar por nome ou e-mail',
+    searchAria: 'Buscar usuários',
     eyebrow: 'Administração', title: 'Cadastro de funcionários',
     subtitle: 'Cadastre funcionários internos e defina o perfil de acesso de cada pessoa.',
     newUser: 'Novo funcionário', name: 'Nome completo', email: 'E-mail',

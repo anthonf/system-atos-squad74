@@ -6,8 +6,9 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslation } from 'react-i18next';
 import { AccessTime, CheckCircleOutline, ConfirmationNumberOutlined } from '@mui/icons-material';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Eyebrow, hasSlaViolation, isAtRisk, SlaStateBadge, StatTile, visuallyHidden } from './ui';
+import { Eyebrow, hasSlaViolation, isAtRisk, SlaStateBadge, visuallyHidden } from './ui';
 import { FONT, MONO } from '../tokens';
+import ResumeBar from './ResumeBar';
 import type { Role, Session, Ticket } from '../types';
 
 interface ReportsProps {
@@ -40,7 +41,7 @@ export default function Reports({ tickets, role, user }: ReportsProps) {
   return (
     <Box sx={{ maxWidth: 1152 }}>
       <Eyebrow>{tr('reports.eyebrow')}</Eyebrow>
-      <Typography variant="h1" sx={{ fontSize: 30 }}>{tr('reports.title')}</Typography>
+      <Typography variant="h1">{tr('reports.title')}</Typography>
       <Typography color="text.secondary" mt={1} mb={3}>{tr('reports.subtitle')}</Typography>
 
       {role !== 'cliente' && (
@@ -50,11 +51,11 @@ export default function Reports({ tickets, role, user }: ReportsProps) {
         </TextField>
       )}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5, mb: 4 }}>
-        <StatTile label={tr('reports.totalPeriod')} value={scoped.length} detail={tr('reports.currentFilter')} tone="neutral" icon={ConfirmationNumberOutlined} />
-        <StatTile label={tr('reports.resolved')} value={resolvidos} detail={tr('reports.done')} tone="success" icon={CheckCircleOutline} />
-        <StatTile label={tr('reports.nearSla')} value={emRisco.length} detail={tr('reports.needAttention')} tone={emRisco.length ? 'error' : 'neutral'} icon={AccessTime} />
-      </Box>
+      <ResumeBar ariaLabel={tr('reports.title')} items={[
+        { id: 'total', label: tr('reports.totalPeriod'), value: scoped.length, detail: tr('reports.currentFilter'), tone: 'neutral', icon: ConfirmationNumberOutlined },
+        { id: 'resolved', label: tr('reports.resolved'), value: resolvidos, detail: tr('reports.done'), tone: 'success', icon: CheckCircleOutline },
+        { id: 'risk', label: tr('reports.nearSla'), value: emRisco.length, detail: tr('reports.needAttention'), tone: emRisco.length ? 'error' : 'neutral', icon: AccessTime },
+      ]} />
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4, mb: 4 }}>
         <Box>

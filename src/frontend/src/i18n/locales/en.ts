@@ -1,6 +1,12 @@
 import type { Locale } from './pt';
 
 const en: Locale = {
+  grid: {
+    rowsPerPage: 'Rows per page', displayedRows: '{{from}}–{{to}} of {{total}}',
+    pagination: { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },
+    selectAll: 'Select all on this page', selectRow: 'Select row {{id}}', actions: 'Actions', removeFilter: 'Remove filter {{name}}',
+  },
+  columns: { button: 'Columns', title: 'Visible columns', restore: 'Restore default' },
   slaAdmin: {
     "title": "SLA configuration",
     "create": "New rule",
@@ -108,6 +114,9 @@ const en: Locale = {
     secure: 'Your data is sent only to activate access.',
   },
   nav: {
+    services: 'SERVICES',
+    groups: { support: 'Support', admin: 'Administrative' },
+    userMenu: 'User menu for {{name}}',
     queue: 'Support queue', myTickets: 'My tickets', reports: 'Reports', users: 'User registration',
     secure: 'Secure environment', themeDark: 'Dark theme', themeLight: 'Light theme', logout: 'Sign out',
     closeMenu: 'Close menu', openMenu: 'Open menu', breadcrumbRoot: 'Support center',
@@ -124,6 +133,8 @@ const en: Locale = {
     ticketRegistered: 'Ticket {{id}} registered successfully.', now: 'now',
   },
   tickets: {
+    applyFilters: 'Apply',
+    exported: '{{n}} tickets exported.',
     eyebrowClient: 'Support center', eyebrowTeam: 'Support operations',
     titleClient: 'My tickets', titleTeam: 'Support queue',
     subtitleClient: 'Follow the progress, the SLA and the updates of your tickets.',
@@ -145,6 +156,7 @@ const en: Locale = {
     pagination: { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },
     clearFilters: 'Clear filters',
     table: {
+      opened: 'Opened on',
       label: 'Tickets', ticket: 'Ticket', categoryProduct: 'Category and product', company: 'Company',
       priority: 'Priority', agent: 'Agent', status: 'Status', noAgent: 'No agent',
     },
@@ -219,6 +231,8 @@ const en: Locale = {
     violatedTitle: 'Tickets with breached SLA', noViolated: 'No SLA breach recorded.',
   },
   users: {
+    searchPlaceholder: 'Search by name or e-mail',
+    searchAria: 'Search users',
     eyebrow: 'Administration', title: 'Employee registration',
     subtitle: 'Register internal employees and define each person’s access profile.',
     newUser: 'New employee', name: 'Full name', email: 'E-mail',
