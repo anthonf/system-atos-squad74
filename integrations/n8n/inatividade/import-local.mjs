@@ -49,6 +49,7 @@ try {
   assert.ok(JSON.stringify(db.prepare('SELECT * FROM workflow_entity WHERE id<>? ORDER BY id').all(id))===beforeOthers,'Outro workflow foi alterado.');
   assert.ok(JSON.stringify(db.prepare('SELECT * FROM credentials_entity ORDER BY id').all())===beforeCredentials,'Credenciais foram alteradas.');
   assert.equal(db.prepare('SELECT count(*) n FROM execution_entity').get().n,beforeExecutions);
-  console.log(JSON.stringify({id,nodes:workflow.nodes.length,active:false,published:false,intervalMinutes:15,
+  const finalRow=db.prepare('SELECT * FROM workflow_entity WHERE id=?').get(id);
+  console.log(JSON.stringify({id,nodes:workflow.nodes.length,active:Boolean(finalRow.active),published:Boolean(finalRow.activeVersionId),intervalMinutes:15,
     apiBaseUrl:'https://host.docker.internal:7099',httpCredentials:1,otherWorkflowsPreserved:true,executionsCreated:0}));
 } finally {db.close();if(directory)fs.rmSync(directory,{recursive:true,force:true});}

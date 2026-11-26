@@ -77,14 +77,13 @@ instalacao nova, sua criacao pela interface e o unico passo interativo adicional
 
 - **Inicializacao com automacao ativa, separada da pre-homologacao.** As protecoes de
   pre-homologacao (workflows desativados, `InatividadeCliente.Habilitada=false`) continuam
-  ativas por padrao e sao **sempre estritas no `setup`** (preparo). Na inicializacao cotidiana
-  (`start`), a aplicacao pode iniciar/reiniciar com workflows publicados e politica de
-  inatividade habilitada mediante **autorizacao explicita e persistente**, por uma de duas formas:
-  - arquivo marcador gitignored na raiz `.supportatos-automation-active.local` contendo a palavra
-    `AUTORIZADO`; ou
-  - variavel de ambiente `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION` em `1/true/sim/yes`.
-  Sem autorizacao, o comportamento seguro permanece (recusa workflows ativos/politica habilitada).
-  `setup -N8nOnly` e a preparacao ignoram a autorizacao e seguem estritos.
+  ativas por padrao. Havendo workflows publicados/ativos ou politica de inatividade habilitada
+  **sem autorizacao**, `setup` e `start` **solicitam confirmacao interativa** (S/N) e, em caso de
+  "S", **criam automaticamente** o marcador gitignored `.supportatos-automation-active.local`,
+  continuando sem repetir o comando. A autorizacao tambem pode ser dada pela variavel
+  `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION=1/true/sim/yes`. Sem autorizacao (recusa, resposta vazia
+  ou execucao nao interativa), o fluxo e **bloqueado com seguranca**. O setup/start nao despublicam,
+  publicam, reimportam ou modificam workflows validos.
 
 - **Captura de e-mails para usuarios cadastrados.** O Mailpit local passa a aceitar destinatarios
   de qualquer dominio cadastrado (`MP_SMTP_ALLOWED_RECIPIENTS` vazio por padrao, configuravel por
@@ -124,25 +123,30 @@ instalacao nova, sua criacao pela interface e o unico passo interativo adicional
 
 ### Autorizacao de automacoes ativas
 - Por padrao (seguro), workflows publicados/ativos e a politica de inatividade habilitada sao recusados.
-- Para operar com automacao ativa, crie o marcador gitignored `.supportatos-automation-active.local`
-  contendo a palavra `AUTORIZADO`, ou defina `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION=1`. A autorizacao
-  e reconhecida tanto no `setup` (recuperacao) quanto no `start` (cotidiano). A protecao permanece
-  ativa sem autorizacao.
+- Quando necessario, `setup`/`start` **perguntam** (S/N, sem distincao de maiusculas) e, ao responder
+  `S`, **registram o marcador** `.supportatos-automation-active.local` e continuam. Nao e preciso criar
+  arquivos manualmente nem definir variaveis no fluxo normal.
+- A autorizacao persiste (marcador gitignored) e e reconhecida em execucoes seguintes; nao pergunta de novo.
+- Para **revogar**: apague `.supportatos-automation-active.local` (e/ou desfaça `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION`).
+- Em execucao **nao interativa** sem autorizacao, o bloqueio seguro permanece (nada e autorizado silenciosamente).
 
 ### Recuperacao de instalacao existente (repositorio clonado / arquivos locais perdidos)
-- `.\setup.ps1 -N8nOnly` recupera automaticamente, sem destruir dados:
+- `.\setup.ps1` (ou `.\setup.ps1 -N8nOnly`) recupera automaticamente, sem destruir dados:
   - `.env.local`: se ausente e houver volume persistente, recupera a `N8N_ENCRYPTION_KEY` do container
     existente e a valida contra a configuracao do volume; **nunca gera nova chave** havendo volume.
   - `local/auth/settings.json`: se ausente e a credencial de automacao persistir no volume, decifra a
     credencial com a chave do volume e recria o arquivo.
-  - Workflows publicados: **preservados** (nao despublica, nao reimporta).
+  - Workflows publicados: **preservados** (nao despublica, nao reimporta). As mensagens finais refletem
+    o estado real (ativos/publicados e politica), sem afirmar generically que estao desativados.
+  - Autorizacao de automacoes: solicitada interativamente, se necessario.
 - Se a chave nao puder ser comprovada, o processo interrompe sem substituir segredos; restaure o backup.
 
 ### Solucao de problemas comuns
 - `.\setup.ps1 -CheckOnly` / `.\start.ps1 -CheckOnly`: diagnostico **somente leitura**, com pendencias
   individuais (conta proprietaria, credencial da API, credencial SMTP, workflow de SLA, workflow de
-  inatividade, automacao ativa sem autorizacao, chave de criptografia, container).
-- "Preparo n8n incompleto": execute `.\setup.ps1 -N8nOnly`.
-- "Workflow ativo/publicado encontrado": autorize (marcador/variavel) ou despublique manualmente.
+  inatividade, automacao ativa sem autorizacao, chave de criptografia, container). Nao cria marcadores.
+- "Preparo n8n incompleto": execute `.\setup.ps1`.
+- "Workflow ativo/publicado encontrado" / prompt de autorizacao: responda `S` para autorizar (cria o
+  marcador) ou `N` para recusar (interrompe com seguranca).
 - "Configuracao Docker desatualizada": `.\setup.ps1` recria apenas o servico afetado (volumes preservados).
 - "Volume n8n existente sem .env.local": o setup recupera do container; sem container, restaure o backup.

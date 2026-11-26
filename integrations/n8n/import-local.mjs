@@ -186,9 +186,10 @@ try {
   const credentialAfter = database.prepare('SELECT id,name,type,data FROM credentials_entity WHERE id=?').get(credential.id);
   assert.ok(credentialAfter && Object.keys(credential).every(key => credentialAfter[key] === credential[key]),
     'Credencial existente foi alterada.');
+  const finalRow = readWorkflow();
   console.log(JSON.stringify({workflowId,nodes:expected.nodes.length,httpCredentials:httpNodes.length,
     apiBaseUrl:'https://host.docker.internal:7099',portalBaseUrl:'https://localhost:5173',
-    active:false,published:false,smtpConfigured:configureMailpit,executionsCreated:0}));
+    active:Boolean(finalRow.active),published:Boolean(finalRow.activeVersionId),smtpConfigured:configureMailpit,executionsCreated:0}));
   console.log('Nos, grafo, expressoes, settings e referencias de credenciais validados; comportamentos da fonte preservados.');
 } finally {
   database.close();

@@ -84,6 +84,23 @@ No modo padrao (`All`), o script abre os terminais separados da API e do fronten
 
 Ctrl+C encerra a sessão; fechamento forçado do terminal pode exigir encerrar manualmente a instância criada. Após alterações de código backend, compile novamente ou reexecute setup; `start.ps1` usa o build Release preparado e não é hot reload.
 
+### Automações n8n — autorização e recuperação (fluxo normal)
+
+O fluxo normal exige apenas `.\setup.ps1` e `.\start.ps1`. Os scripts solicitam as confirmações
+necessárias e recuperam o ambiente automaticamente:
+
+- **Autorização de automações ativas:** se houver workflows publicados/ativos ou a política de
+  inatividade habilitada sem autorização, `setup`/`start` perguntam `Deseja autorizar ...? (S/N)`.
+  Ao responder `S`, criam o marcador gitignored `.supportatos-automation-active.local` e continuam
+  (sem repetir o comando). `N`/resposta vazia/execução não interativa mantêm o bloqueio seguro.
+  Também é possível usar `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION=1`. Para **revogar**, apague o marcador.
+- **Recuperação após reclone (volumes antigos, arquivos locais perdidos):** o `setup` recupera o
+  `.env.local` (chave do container, validada contra o volume) e o `local/auth/settings.json`
+  (decifrado da credencial), preservando chaves, credenciais e workflows (não despublica/reimporta).
+  Se a chave não puder ser comprovada, interrompe sem substituir segredos (restaure o backup).
+- **Diagnóstico:** `.\setup.ps1 -CheckOnly` e `.\start.ps1 -CheckOnly` são somente leitura e listam
+  pendências individuais (conta, credenciais, workflows, automação ativa, chave, container).
+
 A autenticação está ativa: funcionários usam e-mail/senha, JWT RS256 e refresh token em cookie HttpOnly/Secure/SameSite=Lax. Não há sessão mock no fluxo recomendado. Integrações servidor a servidor usam API keys próprias.
 
 ## Arquitetura e requisitos

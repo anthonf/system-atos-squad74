@@ -43,7 +43,7 @@ try {
         return
     }
     if($Service -eq 'N8n') {Start-N8nDevelopmentInfrastructure;return}
-    Assert-InatividadeDevelopmentDisabled
+    if(-not (Resolve-ActiveAutomationAuthorization)) {throw 'Autorizacao de automacoes recusada. Nenhuma automacao sera executada. Para habilitar depois, responda S ao prompt, crie o marcador .supportatos-automation-active.local ou use SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION.'}
     Use-DockerDevelopmentConnection
     Invoke-SetupHelper 'inspect'
     Invoke-SetupHelper 'status-current'
