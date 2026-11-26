@@ -27,6 +27,9 @@ Não há dependências npm, community nodes, módulos externos de Code, cálculo
 Na implementacao original deste workflow, o projeto não tinha n8n, workflows, credenciais SMTP ou serviço n8n no Compose. O Compose oficial do banco
 e os ambientes existentes foram preservados. A validação usa n8n **2.48.8** em container descartável.
 
+RF03: [distribuição automática, contrato administrativo e setup](distribuicao/README.md).
+Workflow independente com webhook e recuperação periódica; regras no backend C#.
+
 ## Contrato utilizado
 
 | Operação | Corpo | Resultado validado |

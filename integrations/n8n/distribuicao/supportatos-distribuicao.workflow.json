@@ -1,0 +1,300 @@
+{
+  "name": "SupportAtos - Distribuicao automatica RF03",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rf03-0",
+      "name": "Chamado criado",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "supportatos-rf03",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "supportatos-rf03"
+    },
+    {
+      "id": "rf03-1",
+      "name": "Recuperar a cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "id": "rf03-2",
+      "name": "Execucao controlada",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        360
+      ]
+    },
+    {
+      "id": "rf03-3",
+      "name": "Configurar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "api",
+              "name": "apiBaseUrl",
+              "value": "https://supportatos-api.example.invalid",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        230,
+        100
+      ]
+    },
+    {
+      "id": "rf03-4",
+      "name": "Preparar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const c=$input.first().json;\nif(typeof c.apiBaseUrl!=='string' || !/^https:\\/\\/[a-z0-9.-]+(?::[0-9]{1,5})?(\\/[a-z0-9/_~.%-]*)?$/i.test(c.apiBaseUrl) || c.apiBaseUrl.includes('.invalid')) throw new Error('RF03_URL_HTTPS');\nlet codigo=null;\nif(c.body!==undefined) {\n  if(c.body?.evento!=='chamado.criado' || typeof c.body.codigoPublico!=='string' || !/^SA-[A-Za-z0-9-]{1,17}$/.test(c.body.codigoPublico)) throw new Error('RF03_EVENTO');\n  codigo=c.body.codigoPublico;\n}\nreturn [{json:{apiBaseUrl:c.apiBaseUrl.replace(/\\/$/,''),codigoPublico:codigo,depoisId:0},pairedItem:0}];"
+      },
+      "position": [
+        460,
+        100
+      ]
+    },
+    {
+      "id": "rf03-5",
+      "name": "Contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [{json:$input.first().json,pairedItem:0}];"
+      },
+      "position": [
+        690,
+        100
+      ]
+    },
+    {
+      "id": "rf03-6",
+      "name": "Executar distribuicao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiBaseUrl + \"/api/automacao/distribuicao/\" + ($json.codigoPublico ? \"chamados/\" + $json.codigoPublico : \"recuperacoes\") }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.codigoPublico ? {} : { depoisId: $json.depoisId, tamanho: 100 } }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        920,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "stopWorkflow",
+      "notes": "Backend decide elegibilidade/carga e persiste sob lock. Repetir é seguro. Selecionar Header Auth de automacao."
+    },
+    {
+      "id": "rf03-7",
+      "name": "Validar resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const c=$('Contexto').item.json;\nconst r=$input.first().json,b=r.body;\nif(r.statusCode!==200 || !b) throw new Error('RF03_RESPOSTA');\nif(c.codigoPublico) {\n  if(b.codigoPublico!==c.codigoPublico || !['Atribuido','JaAtribuido','NaFila','Encerrado'].includes(b.resultado) ||\n    !Number.isInteger(b.id) || b.id<1 || (b.agenteId!==null && (!Number.isInteger(b.agenteId) || b.agenteId<1))) throw new Error('RF03_ATRIBUICAO');\n  return [{json:{continuar:false,resultado:b.resultado},pairedItem:0}];\n}\nif(!Number.isInteger(b.avaliados) || b.avaliados<0 || b.avaliados>100 || !Number.isInteger(b.proximoId) || b.proximoId>2147483647 ||\n  (b.avaliados>0 ? b.proximoId<=c.depoisId : b.proximoId!==c.depoisId)) throw new Error('RF03_CURSOR');\nreturn [{json:{...c,depoisId:b.proximoId,continuar:b.avaliados>0},pairedItem:0}];"
+      },
+      "position": [
+        1150,
+        100
+      ]
+    },
+    {
+      "id": "rf03-8",
+      "name": "Mais pendentes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mais",
+              "leftValue": "={{ $json.continuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "position": [
+        1380,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Chamado criado": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recuperar a cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execucao controlada": {
+      "main": [
+        [
+          {
+            "node": "Configurar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "Contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto": {
+      "main": [
+        [
+          {
+            "node": "Executar distribuicao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar distribuicao": {
+      "main": [
+        [
+          {
+            "node": "Validar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar resposta": {
+      "main": [
+        [
+          {
+            "node": "Mais pendentes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mais pendentes?": {
+      "main": [
+        [
+          {
+            "node": "Contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 300,
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

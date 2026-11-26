@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 const dbPath=process.env.N8N_STATE_DB_PATH || '/home/node/.n8n/database.sqlite';
 const configPath=process.env.N8N_STATE_CONFIG_PATH || '/home/node/.n8n/config';
-let state={ownerReady:false,activeWorkflows:0,apiCredential:false,smtpCredential:false,slaExists:false,slaReady:false,inatividadeExists:false,inatividadeReady:false,encryptionKeyHash:null,apiCredentialId:null};
+let state={ownerReady:false,activeWorkflows:0,apiCredential:false,smtpCredential:false,slaExists:false,slaReady:false,inatividadeExists:false,inatividadeReady:false,distribuicaoExists:false,distribuicaoReady:false,encryptionKeyHash:null,apiCredentialId:null};
 if(fs.existsSync(configPath)) {
   const key=JSON.parse(fs.readFileSync(configPath,'utf8')).encryptionKey;
   if(key)state.encryptionKeyHash=createHash('sha256').update(key).digest('hex');
@@ -35,6 +35,13 @@ if(fs.existsSync(dbPath)) {
         state.slaReady=Boolean(nodes) && ['Avaliar SLA','Reservar Email','Confirmar resultado']
           .every(name=>nodes.find(n=>n.name===name)?.credentials?.httpHeaderAuth?.id===api[0].id) &&
           nodes.find(n=>n.name==='Enviar SMTP')?.credentials?.smtp?.id===smtp[0].id;
+      }
+      const distribution=flows.find(w=>w.id==='supportatosDistribuicaoLocal');
+      state.distribuicaoExists=Boolean(distribution);
+      if(distribution && state.apiCredential) {
+        const nodes=parseNodes(distribution);
+        state.distribuicaoReady=Boolean(nodes) && ['Executar distribuicao','Chamado criado']
+          .every(name=>nodes.find(n=>n.name===name)?.credentials?.httpHeaderAuth?.id===api[0].id);
       }
       const inactive=flows.find(w=>w.id==='supportatosInatividadeLocal');
       state.inatividadeExists=Boolean(inactive);

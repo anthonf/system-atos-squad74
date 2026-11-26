@@ -1,6 +1,7 @@
 import type { Locale } from './pt';
 
 const es: Locale = {
+  specialties: { column: 'Especialidades', edit: 'Configurar', title: 'Especialidades de {{name}}', empty: 'No hay configuraciones de SLA.', save: 'Guardar', cancel: 'Cancelar', confirmTitle: 'Confirmar especialidades', confirmText: '¿Guardar {{count}} especialidades para este agente?', confirm: 'Confirmar', saving: 'Guardando...', success: 'Especialidades guardadas.' },
   grid: {
     rowsPerPage: 'Filas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
     pagination: { first: 'Primera página', previous: 'Página anterior', next: 'Página siguiente', last: 'Última página' },

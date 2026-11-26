@@ -1,5 +1,6 @@
 // Textos da interface em português (idioma base). Os demais idiomas seguem exatamente esta estrutura.
 const pt = {
+  specialties: { column: 'Especialidades', edit: 'Configurar', title: 'Especialidades de {{name}}', empty: 'Nenhuma configuração de SLA cadastrada.', save: 'Salvar', cancel: 'Cancelar', confirmTitle: 'Confirmar especialidades', confirmText: 'Salvar {{count}} especialidade(s) para este agente?', confirm: 'Confirmar', saving: 'Salvando...', success: 'Especialidades salvas.' },
   grid: {
     rowsPerPage: 'Linhas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
     pagination: { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' },

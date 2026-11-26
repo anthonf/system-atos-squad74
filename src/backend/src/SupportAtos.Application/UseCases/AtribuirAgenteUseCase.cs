@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -14,20 +15,20 @@ namespace SupportAtos.Application.UseCases;
 public class AtribuirAgenteUseCase
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IChamadoRepository _chamadoRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IDistribuicaoRepository _distribuicao;
+    private readonly DistribuicaoService _automatica;
 
     public AtribuirAgenteUseCase(
         ICurrentUser currentUser,
         IChamadoRepository chamadoRepository,
         IUsuarioRepository usuarioRepository,
-        IUnitOfWork unitOfWork)
+        IDistribuicaoRepository distribuicao)
     {
         _currentUser = currentUser;
-        _chamadoRepository = chamadoRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
+        _distribuicao = distribuicao;
+        _automatica = new DistribuicaoService(distribuicao, usuarioRepository, chamadoRepository);
     }
 
     public async Task<ChamadoDto> Handle(string codigoPublico, AtribuirAgenteInput input, CancellationToken cancellationToken = default)
@@ -63,80 +64,55 @@ public class AtribuirAgenteUseCase
             }
         }
 
-        var chamado = await _chamadoRepository.GetByCodigoPublicoAsync(codigoPublico, cancellationToken)
-            ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-
-        if (input.Desatribuir)
+        var chamado = await _distribuicao.ExecutarAsync(codigoPublico, async chamado =>
         {
-            if (input.Automatico || input.AgenteId.HasValue)
+            if (input.Desatribuir)
             {
-                throw new ValidationException("A desatribuição não pode ser combinada com agente ou atribuição automática.");
+                if (input.Automatico || input.AgenteId.HasValue)
+                {
+                    throw new ValidationException("A desatribuição não pode ser combinada com agente ou atribuição automática.");
+                }
+
+                chamado.AtribuirAgente(null, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno);
+                return;
             }
 
-            chamado.AtribuirAgente(null, DateTime.UtcNow);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            int? agenteId = input.AgenteId;
 
-            return DtoMapper.ToDto(chamado);
-        }
-
-        int? agenteId = input.AgenteId;
-
-        if (input.Automatico || !agenteId.HasValue)
-        {
-            if (!input.Automatico && !agenteId.HasValue)
+            if (input.Automatico || !agenteId.HasValue)
             {
-                throw new ValidationException("Informe o agente, use atribuição automática ou solicite a desatribuição.");
+                if (!input.Automatico && !agenteId.HasValue)
+                {
+                    throw new ValidationException("Informe o agente, use atribuição automática ou solicite a desatribuição.");
+                }
+
+                if (chamado.AgenteId.HasValue || chamado.Status is StatusChamado.Resolvido or StatusChamado.Fechado) return;
+                agenteId = await _automatica.EscolherAgenteAsync(chamado, cancellationToken);
+                if (!agenteId.HasValue) return;
+            }
+            else
+            {
+                var agente = await _usuarioRepository.GetByIdAsync(agenteId.Value, cancellationToken)
+                    ?? throw new ValidationException($"Agente '{agenteId}' não encontrado.");
+
+                if (agente.Papel is not (PapelUsuario.Agente or PapelUsuario.Supervisor or PapelUsuario.Admin))
+                {
+                    throw new ValidationException("O usuário atribuído precisa ser da equipe (agente, supervisor ou admin).");
+                }
             }
 
-            agenteId = await EscolherAgenteComMenorCargaAsync(cancellationToken)
-                ?? throw new ValidationException("Nenhum agente disponível para atribuição automática.");
-        }
-        else
-        {
-            var agente = await _usuarioRepository.GetByIdAsync(agenteId.Value, cancellationToken)
-                ?? throw new ValidationException($"Agente '{agenteId}' não encontrado.");
-
-            if (agente.Papel is not (PapelUsuario.Agente or PapelUsuario.Supervisor or PapelUsuario.Admin))
+            if (!ehGestor
+                && chamado.AgenteId.HasValue
+                && chamado.AgenteId != usuarioAtual.UsuarioIdInterno)
             {
-                throw new ValidationException("O usuário atribuído precisa ser da equipe (agente, supervisor ou admin).");
+                throw new ForbiddenException(
+                    "O chamado já está atribuído a outro agente. Peça ao supervisor para reatribuí-lo.");
             }
-        }
 
-        if (!ehGestor
-            && chamado.AgenteId.HasValue
-            && chamado.AgenteId != usuarioAtual.UsuarioIdInterno)
-        {
-            throw new ForbiddenException(
-                "O chamado já está atribuído a outro agente. Peça ao supervisor para reatribuí-lo.");
-        }
-
-        chamado.AtribuirAgente(agenteId, DateTime.UtcNow);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+            chamado.AtribuirAgente(agenteId, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno, input.Automatico);
+        }, cancellationToken) ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
         return DtoMapper.ToDto(chamado);
     }
 
-    private async Task<int?> EscolherAgenteComMenorCargaAsync(CancellationToken cancellationToken)
-    {
-        var agentes = await _usuarioRepository.ListarAgentesAsync(cancellationToken);
-        if (agentes.Count == 0)
-        {
-            return null;
-        }
-
-        var melhor = -1;
-        var menorCarga = int.MaxValue;
-
-        foreach (var agente in agentes)
-        {
-            var carga = await _chamadoRepository.ContarAbertosPorAgenteAsync(agente.Id, cancellationToken);
-            if (carga < menorCarga)
-            {
-                menorCarga = carga;
-                melhor = agente.Id;
-            }
-        }
-
-        return melhor;
-    }
 }

@@ -69,6 +69,11 @@ public class LogAuditoria
         => new LogAuditoria(0, usuarioId, "ConfiguracaoSlaAlterada", "sla_config", anterior, novo, DateTime.UtcNow)
         { ChamadoId = null, SlaCategoria = regra };
 
+    internal static LogAuditoria RegistrarAtribuicao(Chamado chamado, int? executorId,
+        int? anterior, int? novo, DateTime agora, bool automatico)
+        => new LogAuditoria(chamado.Id, executorId, automatico ? "AtribuicaoAutomatica" : "AgenteAtribuido",
+            "agente_id", anterior?.ToString(), novo?.ToString(), agora) { Chamado = chamado };
+
     internal static LogAuditoria RegistrarTransicaoStatus(
         Chamado chamado, int? executorId, StatusChamado anterior, StatusChamado novo, DateTime instante)
     {

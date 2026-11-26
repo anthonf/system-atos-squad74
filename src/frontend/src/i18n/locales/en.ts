@@ -1,6 +1,7 @@
 import type { Locale } from './pt';
 
 const en: Locale = {
+  specialties: { column: 'Specialties', edit: 'Configure', title: 'Specialties for {{name}}', empty: 'No SLA configurations available.', save: 'Save', cancel: 'Cancel', confirmTitle: 'Confirm specialties', confirmText: 'Save {{count}} specialties for this agent?', confirm: 'Confirm', saving: 'Saving...', success: 'Specialties saved.' },
   grid: {
     rowsPerPage: 'Rows per page', displayedRows: '{{from}}–{{to}} of {{total}}',
     pagination: { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },

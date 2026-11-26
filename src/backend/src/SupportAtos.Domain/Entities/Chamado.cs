@@ -184,13 +184,15 @@ public class Chamado
         LogsAuditoria.Add(log);
     }
 
-    public void AtribuirAgente(int? agenteId, DateTime agora)
+    public void AtribuirAgente(int? agenteId, DateTime agora, int? executorId = null, bool automatico = false)
     {
         if (agenteId.HasValue && agenteId.Value <= 0)
         {
             throw new Exceptions.DomainException("O agente atribuído é inválido.");
         }
 
+        if (AgenteId == agenteId) return;
+        LogsAuditoria.Add(LogAuditoria.RegistrarAtribuicao(this, executorId, AgenteId, agenteId, agora, automatico));
         AgenteId = agenteId;
         AtualizadoEm = agora;
     }

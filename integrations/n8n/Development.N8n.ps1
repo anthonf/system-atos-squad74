@@ -263,6 +263,7 @@ function Show-N8nDevelopmentDiagnostics {
     elseif(-not $state.slaReady) {Write-Host 'PENDENTE: workflow de SLA invalido (estrutura ou referencias de credenciais).' -ForegroundColor Yellow; $ready=$false}
     if(-not $state.inatividadeExists) {Write-Host 'PENDENTE: workflow de inatividade ausente.' -ForegroundColor Yellow; $ready=$false}
     elseif(-not $state.inatividadeReady) {Write-Host 'PENDENTE: workflow de inatividade invalido (estrutura ou referencia de credencial).' -ForegroundColor Yellow; $ready=$false}
+    if(-not $state.distribuicaoReady) {Write-Host 'PENDENTE: workflow RF03 ausente ou credencial invalida.' -ForegroundColor Yellow; $ready=$false}
     Show-N8nAddresses
     return $ready
 }
@@ -278,7 +279,7 @@ function Start-N8nDevelopmentInfrastructure {
         throw 'Autorizacao de automacoes recusada. Nenhuma automacao sera executada. Para habilitar depois, responda S ao prompt, crie o marcador .supportatos-automation-active.local ou use SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION.'
     }
     Assert-InatividadeDevelopmentDisabled
-    if(-not $Preparing -and (-not $state -or -not $state.ownerReady -or -not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady)) {
+    if(-not $Preparing -and (-not $state -or -not $state.ownerReady -or -not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady -or -not $state.distribuicaoReady)) {
         throw 'Preparo n8n incompleto. Execute .\setup.ps1 -N8nOnly; o start nao cria chaves nem importa workflows.'
     }
     $compose=Get-N8nComposeArguments
@@ -389,6 +390,8 @@ function Initialize-N8nDevelopment {
     if(-not $state.slaExists) {& (Join-Path $script:RepoRoot 'integrations/n8n/import-local.ps1') | Out-Host}
     & (Join-Path $script:RepoRoot 'integrations/n8n/import-local.ps1') -Mailpit | Out-Host
     & (Join-Path $script:RepoRoot 'integrations/n8n/inatividade/import-local.ps1') | Out-Host
+    & (Join-Path $script:RepoRoot 'integrations/n8n/distribuicao/import-local.ps1') | Out-Host
+    & (Join-Path $script:RepoRoot 'integrations/n8n/distribuicao/prepare-local.ps1') | Out-Host
     if(-not (Show-N8nDevelopmentDiagnostics)) {throw 'Preparo n8n terminou com pendencias.'}
     # Mensagem final reflete o estado REAL (nao afirma genericamente que estao desativados).
     $finalState=Get-N8nLocalState
