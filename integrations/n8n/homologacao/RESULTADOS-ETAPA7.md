@@ -289,3 +289,92 @@ banco principal ou dados existentes. Workflows principais **não** ativados. Nen
 - **Recebimento no Mailpit:** o alerta foi recebido no Mailpit (captura local), com destinatário
   sintético.
 - **Nenhum workflow ativado** de forma permanente; demais chamados e dados preservados.
+
+---
+
+# Etapa 7E — Correcao do ciclo de inicializacao/recuperacao (25/11/2026)
+
+## Causas confirmadas
+1. **Bloqueio circular:** `local-state.mjs` marcava `slaReady`/`inatividadeReady` como `false` quando
+   o workflow estava publicado (`!active && !activeVersionId`); e `Start-N8nDevelopmentInfrastructure`
+   tinha `$authorized = (-not $Preparing) -and ...`, anulando a autorizacao durante o `setup`. Alem
+   disso, `import-local.mjs` (SLA e inatividade) recusava workflow existente publicado (`active===0`).
+2. **`.env.local`:** `prepare-local.ps1` apenas orientava restaurar o backup quando havia volume sem o
+   arquivo, sem tentar recuperar a chave do container.
+3. **Diagnostico:** mensagens agregadas ("credenciais/workflows incompletos") sem distinguir cada item.
+
+## Solucao implementada
+- `local-state.mjs`: prontidao = existencia + integridade estrutural + referencias de credenciais,
+  **independente do estado de publicacao**; `activeWorkflows` mantido para a protecao. Caminhos de
+  banco/config ajustaveis por `N8N_STATE_DB_PATH`/`N8N_STATE_CONFIG_PATH` (testes com banco real).
+- `Development.N8n.ps1`: `$authorized = Get-ActiveAutomationAuthorization` (reconhecida no setup e no
+  start); `Recover-N8nSettings` decifra a credencial persistida com a chave do volume para recriar
+  `local/auth/settings.json`; diagnostico reescrito com pendencias individuais, somente leitura.
+- `import-local.mjs` (SLA) e `inatividade/import-local.mjs`: validacao de existente aceita publicado
+  (preserva), importacao nova continua exigindo desativado.
+- `prepare-local.ps1`: recupera `N8N_ENCRYPTION_KEY` do container e valida contra o volume; nunca gera
+  nova chave com volume existente; interrompe se nao comprovar.
+
+## Testes executados e resultados reais
+- `node --test integrations/n8n/tests/local-state.test.mjs` (NOVO, logica real com SQLite real): **8/8**.
+  Cobre: valido despublicado preparado; valido publicado preparado (active=1 e activeVersionId);
+  ausente nao preparado; estruturalmente invalido nao preparado; credenciais ausentes; owner ausente;
+  hash da chave.
+- `node --test` SLA **18/18** e inatividade **9/9**.
+- `setup.ps1 -CheckOnly` e `start.ps1 -Service N8n -CheckOnly`: exit 0.
+- `start.ps1 -Service N8n` (SLA publicado + autorizacao): iniciou n8n saudavel, exit 0.
+- `setup.ps1 -N8nOnly` em instalacao existente com SLA publicado e `local/` perdido: **exit 0** —
+  recuperou `.env.local` (chave validada) e `settings.json` (decifrada), preservou o SLA publicado
+  (active=1, sem reimportar/despublicar), verificou SMTP. `CheckOnly` exit 0 apos o setup.
+- Recuperacao de `.env.local` validada isoladamente (chave recuperada == original, base url presente).
+
+## Limitacoes / pendencias
+- A recriacao interativa de containers (confirmar "S") depende de terminal interativo.
+- A recuperacao de `settings.json` exige que a credencial de automacao ainda exista no volume (decifrável
+  com a chave do volume); sem isso, restaure o backup.
+- Testes de importacao com workflow publicado dependem de um container n8n real (validados via execucao
+  real do `setup -N8nOnly` acima; a logica de aceitar publicado foi exercida nesse fluxo).
+
+---
+
+# Etapa 7F — Simplificacao do setup/start e autorizacao interativa (26/11/2026)
+
+## Causas confirmadas
+- A autorizacao de automacoes ativas exigia criacao manual do marcador ou variavel de ambiente; o
+  `setup`/`start` bloqueavam sem solicitar confirmacao. Mensagens finais afirmavam genericamente
+  "workflows desativados" e o `import-local.mjs` exportava `active:false/published:false` fixo,
+  divergindo do estado real (workflow publicado).
+
+## Correcoes implementadas (somente scripts de setup/start + docs)
+- `Development.N8n.ps1`:
+  - `Get-AutomationMarkerPath`, `Get-InatividadePolicyEnabled`, `Test-InteractiveHost`,
+    `Request-ActiveAutomationAuthorization` (prompt S/N, cria marcador em "S", nunca trata vazio como
+    autorizacao, nao interativo => bloqueio) e `Resolve-ActiveAutomationAuthorization` (reutiliza a
+    logica existente; detecta automacao ativa e solicita confirmacao).
+  - `Start-N8nDevelopmentInfrastructure` usa o resolvedor (prompt) em vez do bloqueio fixo;
+    `Initialize-N8nDevelopment` removeu o `-Strict` antecipado; mensagem final reflete o estado real
+    (ativos/publicados e politica).
+  - `Assert-InatividadeDevelopmentDisabled` reescrita para usar `Get-InatividadePolicyEnabled`.
+- `start.ps1`: usa `Resolve-ActiveAutomationAuthorization` (prompt) em vez de `Assert` fixo.
+- `import-local.mjs` (SLA) e `inatividade/import-local.mjs`: saida passa a refletir o estado real
+  (`active`/`published` do workflow existente), sem hardcode `false`.
+- `prepare-local.ps1` e as correcoes da 7E (recuperacao .env.local/settings.json, preservacao de
+  workflows) foram mantidas.
+- Documentacao: `FLUXO-OFICIAL.md` e `README.md` atualizados (instalacao, cotidiano, recuperacao,
+  confirmacao interativa, revogacao, execucao nao interativa).
+
+## Testes executados (isolados, sem tocar servicos compartilhados)
+- `integrations/n8n/tests/authorization.test.ps1` (NOVO, isolado, marcador em pasta temporaria,
+  Read-Host/host/estado sobrescritos): **14/14 PASS** — sem autorizacao=false; variavel autoriza;
+  marcador autoriza; S cria marcador/true; N=false/sem marcador; vazio=false/sem marcador; "sim"
+  minusculo=true; nao interativo=false/sem marcador; resolve sem automacao=true; resolve com
+  automacao+S=true+marcador; +N=false; politica habilitada+S=true; resolve nao interativo=false.
+- `node --test integrations/n8n/tests/local-state.test.mjs`: **8/8**.
+- `node --check` em `import-local.mjs` e `inatividade/import-local.mjs`: OK.
+- Parse PowerShell de `Development.N8n.ps1`, `start.ps1` e do teste: OK.
+- Marcador `.supportatos-automation-active.local` confirmado como ignorado pelo Git.
+
+## Pendencias devido ao ambiente compartilhado
+- Nao foram executados `setup.ps1`/`start.ps1` completos contra o ambiente compartilhado (outra IA
+  trabalha no portal externo). A validacao ponta a ponta desses fluxos fica pendente; os testes
+  isolados cobrem a logica de autorizacao e a logica real de `local-state.mjs`.

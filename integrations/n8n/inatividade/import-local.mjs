@@ -27,14 +27,17 @@ try {
   config.parameters.assignments.assignments.find(a=>a.name==='apiBaseUrl').value='https://host.docker.internal:7099';
   const http=workflow.nodes.filter(n=>n.type==='n8n-nodes-base.httpRequest');assert.equal(http.length,1);
   http[0].credentials={httpHeaderAuth:{id:credential.id,name:credential.name}};
-  const check=row=>{
-    assert.ok(row);assert.equal(row.name,workflow.name);assert.equal(row.active,0);assert.equal(row.activeVersionId,null);assert.equal(row.isArchived,0);
+  const check=(row,allowPublished=false)=>{
+    assert.ok(row);assert.equal(row.name,workflow.name);
+    // Validacao de existente aceita publicado; importacao nova exige desativado.
+    if(!allowPublished){assert.equal(row.active,0);assert.equal(row.activeVersionId,null);}
+    assert.equal(row.isArchived,0);
     for(const field of ['nodes','connections','settings','pinData'])assert.deepEqual(JSON.parse(row[field]??'{}'),workflow[field],`Workflow local editado: ${field}; importacao recusada.`);
     assert.ok(db.prepare('SELECT 1 FROM shared_workflow WHERE workflowId=? AND projectId=?').get(id,project));
   };
   const existing=db.prepare('SELECT * FROM workflow_entity WHERE id=?').get(id);
   assert.ok(db.prepare('SELECT id FROM workflow_entity WHERE name=?').all(workflow.name).every(w=>w.id===id),'Outro ID usa o nome do workflow; revisar.');
-  if(existing) {check(existing);console.log('Inatividade ja importada: mesmo ID preservado, sem duplicacao ou nova revisao.');}
+  if(existing) {check(existing,true);console.log('Inatividade ja importada: mesmo ID preservado, sem duplicacao ou nova revisao.');}
   else {
     directory=fs.mkdtempSync('/dev/shm/supportatos-inatividade-');fs.chmodSync(directory,0o700);
     const input=directory+'/workflow.json';fs.writeFileSync(input,JSON.stringify(workflow),{mode:0o600});
@@ -46,6 +49,7 @@ try {
   assert.ok(JSON.stringify(db.prepare('SELECT * FROM workflow_entity WHERE id<>? ORDER BY id').all(id))===beforeOthers,'Outro workflow foi alterado.');
   assert.ok(JSON.stringify(db.prepare('SELECT * FROM credentials_entity ORDER BY id').all())===beforeCredentials,'Credenciais foram alteradas.');
   assert.equal(db.prepare('SELECT count(*) n FROM execution_entity').get().n,beforeExecutions);
-  console.log(JSON.stringify({id,nodes:workflow.nodes.length,active:false,published:false,intervalMinutes:15,
+  const finalRow=db.prepare('SELECT * FROM workflow_entity WHERE id=?').get(id);
+  console.log(JSON.stringify({id,nodes:workflow.nodes.length,active:Boolean(finalRow.active),published:Boolean(finalRow.activeVersionId),intervalMinutes:15,
     apiBaseUrl:'https://host.docker.internal:7099',httpCredentials:1,otherWorkflowsPreserved:true,executionsCreated:0}));
 } finally {db.close();if(directory)fs.rmSync(directory,{recursive:true,force:true});}
