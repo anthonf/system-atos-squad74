@@ -110,3 +110,39 @@ instalacao nova, sua criacao pela interface e o unico passo interativo adicional
   - Sem divergencia, mantem `up --no-recreate` (evita recriacoes desnecessarias).
   - `CheckOnly` apenas reporta a divergencia (PENDENTE), estritamente somente leitura.
   O PostgreSQL nunca e recriado por esse fluxo (fora do Compose do n8n).
+
+## Operacao e recuperacao (instalacao nova, cotidiano, autorizacao, recuperacao)
+
+### Instalacao nova
+1. `.\setup.ps1` (completo) prepara o ambiente. Se a conta proprietaria do n8n ainda nao existir,
+   crie-a em http://localhost:5678 e repita `.\setup.ps1 -N8nOnly`.
+2. `.\start.ps1` inicia API/frontend e a infraestrutura n8n/Mailpit.
+
+### Inicializacao cotidiana
+- `.\start.ps1` (ou `.\start.ps1 -Service N8n` para apenas a infraestrutura). Nao recria containers;
+  se detectar configuracao Docker desatualizada, orienta executar `.\setup.ps1`.
+
+### Autorizacao de automacoes ativas
+- Por padrao (seguro), workflows publicados/ativos e a politica de inatividade habilitada sao recusados.
+- Para operar com automacao ativa, crie o marcador gitignored `.supportatos-automation-active.local`
+  contendo a palavra `AUTORIZADO`, ou defina `SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION=1`. A autorizacao
+  e reconhecida tanto no `setup` (recuperacao) quanto no `start` (cotidiano). A protecao permanece
+  ativa sem autorizacao.
+
+### Recuperacao de instalacao existente (repositorio clonado / arquivos locais perdidos)
+- `.\setup.ps1 -N8nOnly` recupera automaticamente, sem destruir dados:
+  - `.env.local`: se ausente e houver volume persistente, recupera a `N8N_ENCRYPTION_KEY` do container
+    existente e a valida contra a configuracao do volume; **nunca gera nova chave** havendo volume.
+  - `local/auth/settings.json`: se ausente e a credencial de automacao persistir no volume, decifra a
+    credencial com a chave do volume e recria o arquivo.
+  - Workflows publicados: **preservados** (nao despublica, nao reimporta).
+- Se a chave nao puder ser comprovada, o processo interrompe sem substituir segredos; restaure o backup.
+
+### Solucao de problemas comuns
+- `.\setup.ps1 -CheckOnly` / `.\start.ps1 -CheckOnly`: diagnostico **somente leitura**, com pendencias
+  individuais (conta proprietaria, credencial da API, credencial SMTP, workflow de SLA, workflow de
+  inatividade, automacao ativa sem autorizacao, chave de criptografia, container).
+- "Preparo n8n incompleto": execute `.\setup.ps1 -N8nOnly`.
+- "Workflow ativo/publicado encontrado": autorize (marcador/variavel) ou despublique manualmente.
+- "Configuracao Docker desatualizada": `.\setup.ps1` recria apenas o servico afetado (volumes preservados).
+- "Volume n8n existente sem .env.local": o setup recupera do container; sem container, restaure o backup.

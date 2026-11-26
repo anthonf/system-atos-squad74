@@ -90,11 +90,15 @@ try {
   expected.nodes.forEach(node => validateExpressions(node.parameters));
 
   const readWorkflow = () => database.prepare('SELECT * FROM workflow_entity WHERE id=?').get(workflowId);
-  function validateImported(row, target = expected) {
+  function validateImported(row, target = expected, allowPublished = false) {
     assert.ok(row, 'Workflow importado nao encontrado.');
     assert.equal(row.name, expected.name);
-    assert.equal(row.active, 0, 'Workflow deve estar desativado.');
-    assert.equal(row.activeVersionId, null, 'Workflow nao pode estar publicado.');
+    // Importacao nova deve ficar desativada; validacao de workflow existente (preservado)
+    // aceita publicado, pois publicar nao invalida a estrutura nem as credenciais.
+    if (!allowPublished) {
+      assert.equal(row.active, 0, 'Workflow deve estar desativado.');
+      assert.equal(row.activeVersionId, null, 'Workflow nao pode estar publicado.');
+    }
     assert.equal(row.isArchived, 0);
     for (const field of ['nodes','connections','settings','pinData'])
       assert.deepEqual(JSON.parse(row[field] ?? '{}'), target[field], `Campo ${field} diverge da copia local esperada.`);
@@ -108,8 +112,8 @@ try {
   assert.ok(sameName.every(row => row.id === workflowId), 'Workflow com mesmo nome e outro ID: revisar antes de importar.');
   const needsSmtpBinding = configureMailpit && existing &&
     !JSON.parse(existing.nodes).find(node => node.name === 'Enviar SMTP')?.credentials;
-  if (needsSmtpBinding) validateImported(existing,baseline);
-  else if (existing) validateImported(existing);
+  if (needsSmtpBinding) validateImported(existing,baseline,true);
+  else if (existing) validateImported(existing,expected,true);
   if (configureMailpit) {
     assert.ok(existing,'Importe o workflow da etapa 3 antes de configurar SMTP.');
     const data = {host:'mailpit',port:1025,secure:false,disableStartTls:true,user:'',password:''};
@@ -131,7 +135,7 @@ try {
   }
   if (existing && !needsSmtpBinding) {
     // Nao sobrescrever edicoes manuais, credenciais SMTP futuras ou workflow publicado.
-    validateImported(existing);
+    validateImported(existing,expected,true);
     console.log('Workflow local ja configurado: preservado com o mesmo ID, sem nova importacao.');
   } else {
     const input = temporaryDirectory() + '/workflow.json';

@@ -46,15 +46,33 @@ $environmentFile = Join-Path $PSScriptRoot '.env.local'
 if (-not (Test-Path -LiteralPath $environmentFile)) {
     $existingVolumes=@(& docker volume ls --filter 'name=^supportatos-n8n_n8n_data$' --format '{{.Name}}')
     if($LASTEXITCODE -ne 0) {throw 'Falha ao conferir volume n8n; nenhuma chave gerada.'}
-    if($existingVolumes.Count -gt 0) {throw 'Volume n8n existente sem .env.local; restaure a chave de criptografia do backup. Nenhum segredo foi substituido.'}
-    $bytes = New-Object byte[] 32
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    $key = [Convert]::ToBase64String($bytes)
-    $content = "N8N_ENCRYPTION_KEY=$key`nSUPPORTATOS_API_BASE_URL=https://host.docker.internal:7099`n"
-    [IO.File]::WriteAllText($environmentFile, $content, [Text.UTF8Encoding]::new($false))
-    [Array]::Clear($bytes, 0, $bytes.Length)
-    Write-Host '.env.local criado com chave aleatoria; guarde backup privado deste arquivo.'
+    if($existingVolumes.Count -gt 0) {
+        # Volume persistente existe: NAO gerar nova chave (perderia o acesso as credenciais).
+        # Recupera a N8N_ENCRYPTION_KEY do container existente e valida contra a configuracao
+        # persistida no volume (somente leitura), sem expor o segredo.
+        $containerRaw=& docker inspect supportatos-n8n-n8n-1 2>$null
+        if($LASTEXITCODE -ne 0) {throw 'Volume n8n existente, mas o container supportatos-n8n-n8n-1 foi removido. Restaure a N8N_ENCRYPTION_KEY do backup para criar o .env.local. Nenhum segredo foi substituido.'}
+        $container=($containerRaw -join "`n"|ConvertFrom-Json)[0]
+        $envKey=[string]((($container.Config.Env|Where-Object {$_ -like 'N8N_ENCRYPTION_KEY=*'}|Select-Object -First 1)) -replace '^N8N_ENCRYPTION_KEY=','')
+        if([string]::IsNullOrWhiteSpace($envKey)) {throw 'N8N_ENCRYPTION_KEY ausente no container existente. Restaure a chave do backup para criar o .env.local. Nenhum segredo foi substituido.'}
+        # Le a configuracao persistida do volume (sem rede, sem iniciar o agendador) para validar.
+        $cfgRaw=& docker run --rm --network none --read-only --user node --mount "type=volume,source=supportatos-n8n_n8n_data,target=/home/node/.n8n,readonly" --entrypoint cat docker.n8n.io/n8nio/n8n:2.48.8 /home/node/.n8n/config 2>$null
+        if($LASTEXITCODE -ne 0) {throw 'Nao foi possivel ler a configuracao persistida do volume para validar a chave recuperada. Restaure o backup. Nenhum segredo foi substituido.'}
+        $persistedKey=[string]((($cfgRaw -join "`n")|ConvertFrom-Json).encryptionKey)
+        if([string]::IsNullOrWhiteSpace($persistedKey) -or $persistedKey -ne $envKey) {throw 'A chave recuperada do container nao corresponde a configuracao persistida do volume. Restaure o backup. Nenhum segredo foi substituido.'}
+        $content="N8N_ENCRYPTION_KEY=$envKey`nSUPPORTATOS_API_BASE_URL=https://host.docker.internal:7099`n"
+        [IO.File]::WriteAllText($environmentFile,$content,[Text.UTF8Encoding]::new($false))
+        Write-Host '.env.local restaurado a partir do container existente (chave validada contra o volume). Guarde backup privado deste arquivo.'
+    } else {
+        $bytes = New-Object byte[] 32
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        $key = [Convert]::ToBase64String($bytes)
+        $content = "N8N_ENCRYPTION_KEY=$key`nSUPPORTATOS_API_BASE_URL=https://host.docker.internal:7099`n"
+        [IO.File]::WriteAllText($environmentFile, $content, [Text.UTF8Encoding]::new($false))
+        [Array]::Clear($bytes, 0, $bytes.Length)
+        Write-Host '.env.local criado com chave aleatoria; guarde backup privado deste arquivo.'
+    }
 } else {
     Write-Host '.env.local existente preservado; a chave de criptografia nao foi substituida.'
 }

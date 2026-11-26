@@ -168,43 +168,58 @@ function Show-N8nAddresses {
 }
 
 function Show-N8nDevelopmentDiagnostics {
+    # Diagnostico estritamente somente leitura: nao inicia servicos nem altera dados.
+    # Reporta individualmente cada pendencia, sem exibir credenciais/chaves/tokens.
+    $ready=$true
     try {
         Assert-InatividadeDevelopmentDisabled
         Assert-N8nPreparedFiles
-        $state=Get-N8nLocalState
-        $ready=$true
-        foreach($service in @('n8n','mailpit','mailpit-web')) {
-            $container=Get-N8nContainer $service
-            if(-not $container -or -not $container.State.Running -or $container.State.Health.Status -ne 'healthy') {
-                Write-Host "PENDENTE: $service nao esta saudavel; nenhum servico iniciado." -ForegroundColor Yellow
-                $ready=$false
-            } else {Write-Host "$service saudavel: OK."}
-        }
-        # Divergencias de configuracao Docker (somente leitura): orienta a executar o setup.
+    } catch {
+        Write-Host ("PENDENTE n8n: "+$_.Exception.Message) -ForegroundColor Yellow
+        return $false
+    }
+    foreach($service in @('n8n','mailpit','mailpit-web')) {
+        try {$container=Get-N8nContainer $service}
+        catch {Write-Host ("PENDENTE: container $service indisponivel: "+$_.Exception.Message) -ForegroundColor Yellow; $ready=$false; continue}
+        if(-not $container -or -not $container.State.Running -or $container.State.Health.Status -ne 'healthy') {
+            Write-Host "PENDENTE: container $service indisponivel ou nao saudavel." -ForegroundColor Yellow
+            $ready=$false
+        } else {Write-Host "$service saudavel: OK."}
+    }
+    try {
         foreach($d in (Get-N8nConfigDivergences)) {
             Write-Host "PENDENTE: configuracao Docker desatualizada em $($d.Service) ($($d.Keys -join ', ')); execute .\setup.ps1 para recriar apenas o servico afetado (volumes, mensagens, credenciais e chaves preservados)." -ForegroundColor Yellow
             $ready=$false
         }
-        if(-not $state) {return $false}
-        if($state.activeWorkflows -gt 0 -and -not (Get-ActiveAutomationAuthorization)) {throw 'Ha workflow publicado/ativo; despublique antes do fluxo local de pre-homologacao ou autorize explicitamente a automacao ativa.'}
-        if(-not $state.ownerReady) {
-            Write-Host 'PENDENTE: crie a conta proprietaria em http://localhost:5678 e repita .\setup.ps1 -N8nOnly.' -ForegroundColor Yellow
-            $ready=$false
-        }
-        if(-not $state.apiCredential -or -not $state.smtpCredential -or -not $state.slaReady -or -not $state.inatividadeReady) {
-            Write-Host 'PENDENTE: credenciais/workflows incompletos. Execute .\setup.ps1 -N8nOnly.' -ForegroundColor Yellow
-            $ready=$false
-        }
-        Show-N8nAddresses
-        return $ready
-    } catch {Write-Host ("PENDENTE n8n: "+$_.Exception.Message) -ForegroundColor Yellow;return $false}
+    } catch {Write-Host ("PENDENTE: divergencia de configuracao Docker: "+$_.Exception.Message) -ForegroundColor Yellow; $ready=$false}
+    $state=$null
+    try {$state=Get-N8nLocalState}
+    catch {Write-Host ("PENDENTE: chave de criptografia ausente ou incompativel: "+$_.Exception.Message) -ForegroundColor Yellow; $ready=$false}
+    if(-not $state) {
+        if($ready) {Write-Host 'PENDENTE: estado do n8n indisponivel (volume/container ausente).' -ForegroundColor Yellow}
+        return $false
+    }
+    if($state.activeWorkflows -gt 0 -and -not (Get-ActiveAutomationAuthorization)) {
+        Write-Host 'PENDENTE: automacao ativa/publicada sem autorizacao (crie o marcador .supportatos-automation-active.local ou defina SUPPORTATOS_ALLOW_ACTIVE_AUTOMATION).' -ForegroundColor Yellow
+        $ready=$false
+    }
+    if(-not $state.ownerReady) {Write-Host 'PENDENTE: conta proprietaria ausente (crie em http://localhost:5678 e repita .\setup.ps1 -N8nOnly).' -ForegroundColor Yellow; $ready=$false}
+    if(-not $state.apiCredential) {Write-Host 'PENDENTE: credencial da API (automacao, httpHeaderAuth) ausente ou invalida.' -ForegroundColor Yellow; $ready=$false}
+    if(-not $state.smtpCredential) {Write-Host 'PENDENTE: credencial SMTP (Mailpit) ausente ou invalida.' -ForegroundColor Yellow; $ready=$false}
+    if(-not $state.slaExists) {Write-Host 'PENDENTE: workflow de SLA ausente.' -ForegroundColor Yellow; $ready=$false}
+    elseif(-not $state.slaReady) {Write-Host 'PENDENTE: workflow de SLA invalido (estrutura ou referencias de credenciais).' -ForegroundColor Yellow; $ready=$false}
+    if(-not $state.inatividadeExists) {Write-Host 'PENDENTE: workflow de inatividade ausente.' -ForegroundColor Yellow; $ready=$false}
+    elseif(-not $state.inatividadeReady) {Write-Host 'PENDENTE: workflow de inatividade invalido (estrutura ou referencia de credencial).' -ForegroundColor Yellow; $ready=$false}
+    Show-N8nAddresses
+    return $ready
 }
 
 function Start-N8nDevelopmentInfrastructure {
     param([switch]$Preparing)
-    # Na preparacao (setup) as protecoes de pre-homologacao sao estritas; na inicializacao
-    # cotidiana (start) a autorizacao persistente libera workflows publicados/politica ativa.
-    $authorized = (-not $Preparing) -and (Get-ActiveAutomationAuthorization)
+    # A autorizacao persistente e reconhecida tanto no setup (recuperacao de instalacao
+    # existente) quanto no start (cotidiano). A protecao contra automacao ativa/publicada
+    # sem autorizacao permanece ativa e independe da validacao de preparo (activeWorkflows).
+    $authorized = Get-ActiveAutomationAuthorization
     Assert-InatividadeDevelopmentDisabled -Strict:$Preparing
     Assert-N8nPreparedFiles
     $state=Get-N8nLocalState -Offline
@@ -259,6 +274,32 @@ function Set-N8nAutomationCredential {
     } finally {& docker exec --user root $container.Id rm -f $scriptPath}
 }
 
+function Recover-N8nSettings {
+    # Recupera local/auth/settings.json a partir da credencial de automacao persistida,
+    # decifrando-a com a chave de criptografia do volume (N8N_ENCRYPTION_KEY). Nao expoe
+    # o segredo. Retorna $true em sucesso; $false caso nao seja possivel comprovar a chave.
+    param([Parameter(Mandatory=$true)][string]$CredentialId)
+    $container=Get-N8nContainer
+    if(-not $container) {return $false}
+    $tmp='/tmp/supportatos-recover-'+[guid]::NewGuid().ToString('N')+'.json'
+    try {
+        & docker exec --user node $container.Id n8n export:credentials --id=$CredentialId --decrypted --output=$tmp | Out-Null
+        if($LASTEXITCODE -ne 0) {return $false}
+        $raw=& docker exec --user node $container.Id cat $tmp
+        if($LASTEXITCODE -ne 0) {return $false}
+        $cred=($raw -join "`n"|ConvertFrom-Json)
+        $key=[string]$cred[0].data.value
+        if($key -notmatch '^[A-Za-z0-9_-]{43}$') {return $false}
+        $settingsPath=Join-Path $script:RepoRoot 'integrations/n8n/local/auth/settings.json'
+        $dir=Split-Path $settingsPath -Parent
+        if(-not (Test-Path -LiteralPath $dir)) {New-Item -ItemType Directory -Force -Path $dir | Out-Null}
+        $settings=@{key=$key; portal=''; credentialId=$CredentialId; baseUrl='https://host.docker.internal:7099'}
+        [IO.File]::WriteAllText($settingsPath, ($settings|ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+        Write-Host 'settings.json recuperado a partir da credencial persistida (chave decifrada com a chave do volume). Guarde backup privado.' -ForegroundColor Green
+        return $true
+    } finally {& docker exec --user root $container.Id rm -f $tmp 2>$null}
+}
+
 function Initialize-N8nDevelopment {
     Assert-InatividadeDevelopmentDisabled -Strict
     & dotnet dev-certs https --check --trust *> $null
@@ -274,7 +315,14 @@ function Initialize-N8nDevelopment {
         return $false
     }
     $settingsPath=Join-Path $script:RepoRoot 'integrations/n8n/local/auth/settings.json'
-    if(-not (Test-Path -LiteralPath $settingsPath) -and $state.apiCredential) {throw 'Credencial n8n existente sem arquivo privado local; restaure o backup. Nenhuma chave sera substituida.'}
+    if(-not (Test-Path -LiteralPath $settingsPath) -and $state.apiCredential) {
+        # Arquivo privado local perdido (repositivo clonado), mas a credencial persiste no volume.
+        # Recupera a chave decifrando a credencial com a chave do volume; se nao for possivel
+        # comprovar, interrompe sem substituir segredos.
+        if(-not $state.apiCredentialId -or -not (Recover-N8nSettings -CredentialId $state.apiCredentialId)) {
+            throw 'Credencial n8n existente sem arquivo privado local e nao foi possivel recuperar a chave. Restaure o backup de integrations/n8n/local/auth/settings.json. Nenhuma chave sera substituida.'
+        }
+    }
     # Conferir a chave ja armazenada ANTES de configurar qualquer hash nos User Secrets.
     if($state.apiCredential) {Set-N8nAutomationCredential -SettingsPath $settingsPath}
     $apiDll=Join-Path $script:RepoRoot 'src/backend/src/SupportAtos.Api/bin/Release/net10.0/SupportAtos.Api.dll'
