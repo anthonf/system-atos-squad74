@@ -45,6 +45,27 @@ public class SupportAtosDbContext : DbContext
 
     public DbSet<ProvisionamentoAudit> ProvisionamentoAudits => Set<ProvisionamentoAudit>();
 
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ChangeTracker.DetectChanges();
+        var alterados = ChangeTracker.Entries<Chamado>().Where(e => e.State == EntityState.Modified && e.Property(c => c.VersaoAtribuicao).IsModified).ToList();
+        foreach (var entrada in alterados)
+        {
+            var chamado = entrada.Entity;
+            var pedidos = await Set<SolicitacaoDesatribuicao>().Where(p => p.ChamadoId == chamado.Id && p.Estado == EstadoDesatribuicao.Pendente).ToListAsync(cancellationToken);
+            foreach (var pedido in pedidos)
+            {
+                // Uma decisão aceita já rastreada nesta transação não deve ser cancelada.
+                if (pedido.Estado != EstadoDesatribuicao.Pendente) continue;
+                var executor = chamado.LogsAuditoria.LastOrDefault(l => l.Acao == "AgenteAtribuido" || l.Acao == "StatusAlterado")?.UsuarioId;
+                pedido.Cancelar(executor);
+                LogsAuditoria.Add(LogAuditoria.Registrar(chamado.Id, executor, "DesatribuicaoCancelada", "solicitacao_desatribuicao", valorNovo: System.Text.Json.JsonSerializer.Serialize(pedido)));
+                Add(new NotificacaoDesatribuicao(pedido.SolicitanteId, chamado.CodigoPublico, "Cancelada", pedido.Id + ":cancelada"));
+            }
+        }
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SupportAtosDbContext).Assembly);

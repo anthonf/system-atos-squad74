@@ -74,7 +74,7 @@ Caminhos relativos a `src/backend`:
 - `tests/SupportAtos.Integration.Tests/TestWebAppFactory.cs`: configuração de autenticação/CORS de teste e serialização de migrations/seed entre hosts de teste.
 - `tests/SupportAtos.Integration.Tests/TestTokenFactory.cs`: exportação da chave de teste gerada em memória para assinatura interna.
 
-Adicionado também este relatório em `docs/auditoria-autenticacao-backend.md`. Nenhuma dependência foi adicionada.
+Adicionado também este relatório em `docs/desenvolvimento/auditoria-autenticacao-backend.md`. Nenhuma dependência foi adicionada.
 
 ## Pendências, limites e melhorias opcionais
 

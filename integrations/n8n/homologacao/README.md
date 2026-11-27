@@ -147,7 +147,7 @@ e, por isso, também aguardam esta confirmação antes de serem reexecutados nes
 ## Verificações sem migrations
 
 ```powershell
-node integrations/n8n/build-workflow.mjs --check
+node integrations/n8n/scripts/setup/build-sla-workflow.mjs --check
 node --test integrations/n8n/tests/workflow.test.mjs
 Push-Location src/frontend
 try { npx vitest run src/components/SlaNotifications.test.tsx src/api.test.ts --maxWorkers=2 }

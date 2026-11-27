@@ -56,8 +56,8 @@ function wire(flow, id, isSla) {
   }
   return flow;
 }
-const sla = wire(JSON.parse(await readFile('/n8n/supportatos-sla-email.workflow.json', 'utf8')), 'rf09PeriodicSla', true);
-const ina = wire(JSON.parse(await readFile('/n8n/inatividade/supportatos-inatividade-cliente.workflow.json', 'utf8')), 'rf09PeriodicIna', false);
+const sla = wire(JSON.parse(await readFile('/n8n/workflows/sla/supportatos-sla-email.workflow.json', 'utf8')), 'rf09PeriodicSla', true);
+const ina = wire(JSON.parse(await readFile('/n8n/workflows/inatividade/supportatos-inatividade-cliente.workflow.json', 'utf8')), 'rf09PeriodicIna', false);
 await writeFile(slaPath, JSON.stringify(sla));
 await writeFile(inaPath, JSON.stringify(ina));
 for (const [name, file, id] of [['sla', slaPath, 'rf09PeriodicSla'], ['ina', inaPath, 'rf09PeriodicIna']]) {

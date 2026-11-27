@@ -20,7 +20,7 @@ public class ListarUsuariosPorGrupoUseCase
     public async Task<IReadOnlyList<UsuarioDto>> Handle(int grupoEmpresaId, CancellationToken cancellationToken = default)
     {
         var usuarioAtual = _currentUser.UsuarioAtual;
-        var grupoPermitido = usuarioAtual.Papel == PapelUsuario.Admin
+        var grupoPermitido = usuarioAtual.Papel is PapelUsuario.Admin or PapelUsuario.Supervisor
             ? grupoEmpresaId
             : usuarioAtual.GrupoEmpresaIdInterno;
 

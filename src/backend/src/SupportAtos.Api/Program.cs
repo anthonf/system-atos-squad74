@@ -249,7 +249,6 @@ builder.Services.AddAuthorization(options =>
         policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .RequireRole(
-                nameof(PapelUsuario.Agente),
                 nameof(PapelUsuario.Supervisor),
                 nameof(PapelUsuario.Admin)));
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '../types';
 import { parseApiDate, formatDateTime } from '../dates';
+import { useDesatribuicaoNotifications } from '../hooks/useDesatribuicaoNotifications';
 import { useSlaNotifications } from '../hooks/useSlaNotifications';
 import { visuallyHidden } from './ui';
 
@@ -19,7 +20,8 @@ function NotificationCenter() {
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { dados, pagina, setPagina, loading, erro, ocupado, recarregar, marcar } = useSlaNotifications();
-  const naoLidas = dados?.naoLidas ?? 0;
+  const desatribuicoes = useDesatribuicaoNotifications();
+  const naoLidas = (dados?.naoLidas ?? 0) + desatribuicoes.itens.filter(n => !n.lidaEm).length;
   const paginas = Math.max(1, Math.ceil((dados?.total ?? 0) / 20));
   return <>
     <IconButton aria-label={naoLidas ? t('a11y.notificationsUnread', { n: naoLidas }) : t('notifications.title')}
@@ -34,14 +36,24 @@ function NotificationCenter() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5, gap: 1 }}>
         <Box><Typography component="h2" variant="subtitle2">{t('notifications.title')}</Typography>
           <Typography variant="caption">{t('notifications.history')}</Typography></Box>
-        <Button size="small" disabled={ocupado || naoLidas === 0} onClick={() => void marcar()}>{t('notifications.markAll')}</Button>
+        <Button size="small" disabled={ocupado || naoLidas === 0} onClick={() => { void marcar(); for (const n of desatribuicoes.itens.filter(n => !n.lidaEm)) void desatribuicoes.ler(n.id); }}>{t('notifications.markAll')}</Button>
       </Stack>
       {loading && <LinearProgress aria-label={t('common.loading')} />}
       <Divider />
       {erro && <Alert severity="error" action={<Button color="inherit" size="small" disabled={ocupado} onClick={() => void recarregar()}>{t('common.tryAgain')}</Button>}>
         {t('notifications.loadError')}
       </Alert>}
-      {!loading && !erro && !dados?.itens.length && <Typography sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>{t('notifications.empty')}</Typography>}
+      {!loading && !erro && !dados?.itens.length && !desatribuicoes.itens.length && !desatribuicoes.erro && <Typography sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>{t('notifications.empty')}</Typography>}
+      {desatribuicoes.erro && <Alert severity="error" action={<Button onClick={() => void desatribuicoes.carregar()}>{t('common.tryAgain')}</Button>}>{t('detail.loadError')}</Alert>}
+      <List disablePadding aria-label={t('unassign.title')} sx={{ maxHeight: 240, overflowY: 'auto' }}>
+        {desatribuicoes.itens.map(n => <ListItemButton key={n.id} divider sx={{ display: 'block', bgcolor: n.lidaEm ? 'transparent' : 'action.hover' }} onClick={async () => {
+          if (await desatribuicoes.ler(n.id)) { setAnchor(null); navigate('/solicitacoes'); }
+        }}>
+          <Typography fontWeight={n.lidaEm ? 400 : 700}>{n.codigoPublico} · {t('unassign.title')}</Typography>
+          <Typography>{t(`unassign.${n.evento}`)}</Typography>
+          <Typography variant="caption">{formatDateTime(parseApiDate(n.criadoEm))}</Typography>
+        </ListItemButton>)}
+      </List>
       <List disablePadding sx={{ maxHeight: 'min(440px, 60vh)', overflowY: 'auto' }} aria-label={t('notifications.history')}>
         {dados?.pagina === pagina && dados.itens.map(n => <ListItemButton key={n.id} disabled={ocupado || loading}
           onClick={async () => {

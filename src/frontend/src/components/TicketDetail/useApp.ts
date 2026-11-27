@@ -50,7 +50,7 @@ export function useApp({ ticket, role, user, onUpdate }: TicketDetailProps) {
   const team = agentes.filter((a) => a.id !== ticket.agenteId);
   const idx = STAGES.indexOf(ticket.status === 'aguardando_cliente' ? 'em_andamento' : ticket.status);
   const activeStep = ticket.status === 'fechado' ? STAGES.length : idx;
-  const podeAssumir = isTeam && !isMine && (!ticket.agenteId || podeGerenciar) && !fechado;
+  const podeAssumir = podeGerenciar && !isMine && (!ticket.agenteId || podeGerenciar) && !fechado;
 
   // Anefos de uma resposta cuja mensagem já foi persistida, mas cujo upload
   // falhou: permite reenviar somente estes arquivos, sem criar nova resposta.

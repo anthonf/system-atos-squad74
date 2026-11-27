@@ -12,6 +12,7 @@ import { formatDateTime } from '../../dates';
 import { MONO } from '../../tokens';
 import type { StatusKey } from '../../types';
 import AttachmentPicker from '../AttachmentPicker';
+import Desatribuicoes from '../Desatribuicoes';
 import FormTextField from '../form/FormTextField';
 import { Eyebrow, SlaBar, StatusChip } from '../ui';
 
@@ -86,6 +87,8 @@ export default function TicketDetail(props: TicketDetailProps) {
     <Box sx={{ maxWidth: 1152 }}>
       <Button onClick={onBack} startIcon={<ChevronLeft />} sx={{ mb: 2, color: 'text.secondary', minHeight: 32, px: 0.5 }}>{t('common.back')}</Button>
 
+      {isTeam && <Desatribuicoes key={`${user.usuarioId}:${user.role}:${ticket.id}`} session={user} codigo={ticket.id}
+        podeSolicitar={user.role === 'agente' && isMine && !['resolvido', 'fechado'].includes(ticket.status)} />}
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems="flex-start" spacing={2} mb={0.5}>
         <Box>
           <Typography sx={{ fontFamily: MONO, fontSize: 12, color: 'text.disabled', mb: 0.5 }}>{ticket.id}</Typography>

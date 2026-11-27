@@ -1,5 +1,7 @@
 # API de Chamados — Contrato de integração (RF10)
 
+> **Documento histórico.** Registro da proposta de contrato de integração elaborada durante a RF10. A implementação evoluiu: a autenticação por API key, o JWT interno e o upsert de usuário/grupo existem no código atual. Para o contrato vigente, consulte o Swagger da API e [Autenticação](../api/autenticacao.md). O texto abaixo é preservado como registro, inclusive com URLs e status da época.
+
 > Projeto: Atos Support Hub (Squad 74) | Requisito: RF10 — Sincronizar usuário e grupo empresa na abertura do chamado
 > Fonte: Termo de Referência v3, seções 2.5 e 6.2
 

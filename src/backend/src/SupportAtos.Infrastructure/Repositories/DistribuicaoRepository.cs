@@ -27,6 +27,10 @@ public sealed class DistribuicaoRepository(SupportAtosDbContext context) : IDist
         return chamado;
     }
 
+    public async Task<IReadOnlyList<int>> ExcluidosAsync(int chamadoId, CancellationToken ct)
+        => await context.Set<SolicitacaoDesatribuicao>().Where(p => p.ChamadoId == chamadoId && p.Estado == EstadoDesatribuicao.Aceita)
+            .Select(p => p.SolicitanteId).Distinct().ToListAsync(ct);
+
     public async Task<IReadOnlyList<string>> PendentesAsync(int depoisId, int tamanho, CancellationToken ct)
         => await context.Chamados.AsNoTracking().Where(c => c.Id > depoisId && c.AgenteId == null
             && c.Status != StatusChamado.Resolvido && c.Status != StatusChamado.Fechado)

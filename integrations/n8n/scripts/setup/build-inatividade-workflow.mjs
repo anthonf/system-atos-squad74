@@ -54,7 +54,7 @@ return [{json:{habilitada:c.habilitada,lotes:c.lotes,avaliados:c.totalAvaliados,
     saveManualExecutions:false,saveDataSuccessExecution:'none',saveDataErrorExecution:'none',
   }};
 }
-const target=new URL('./supportatos-inatividade-cliente.workflow.json',import.meta.url);
+const target=new URL('../../workflows/inatividade/supportatos-inatividade-cliente.workflow.json',import.meta.url);
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const json=JSON.stringify(buildWorkflow(),null,2)+'\n';
   if(process.argv.includes('--check')) {

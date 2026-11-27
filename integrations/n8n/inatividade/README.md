@@ -39,17 +39,17 @@ variaveis persistentes ou banco da aplicacao nesta etapa.
 
 ## Arquivos e importacao local
 
-- `build-workflow.mjs`: fonte deterministica.
-- `supportatos-inatividade-cliente.workflow.json`: JSON generico versionado, sem credenciais
+- `../scripts/setup/build-inatividade-workflow.mjs`: fonte deterministica.
+- `../workflows/inatividade/supportatos-inatividade-cliente.workflow.json`: JSON generico versionado, sem credenciais
   e com URL de exemplo que impede execucao acidental antes da configuracao.
-- `import-local.ps1` / `import-local.mjs`: configuracao da copia local e importacao idempotente.
-- `workflow.test.mjs`: testes de contrato, estrutura e Code nodes.
+- `import-local.ps1` / `../scripts/importacao/import-inatividade.mjs`: configuracao da copia local e importacao idempotente.
+- `../tests/inatividade-workflow.test.mjs`: testes de contrato, estrutura e Code nodes.
 - `validate-local.ps1`, `engine-test.mjs` e `runner/`: validacao isolada com API e motor reais.
 
 Na raiz do repositorio, com n8n saudavel e a credencial da etapa 2 ja cadastrada:
 
 ```powershell
-node integrations/n8n/inatividade/build-workflow.mjs --check
+node integrations/n8n/scripts/setup/build-inatividade-workflow.mjs --check
 ./integrations/n8n/inatividade/import-local.ps1
 ```
 
@@ -68,7 +68,7 @@ O workflow pode ser conferido em
 ## Validacao isolada e reproducao
 
 ```powershell
-node --test integrations/n8n/inatividade/workflow.test.mjs
+node --test integrations/n8n/tests/inatividade-workflow.test.mjs
 ./integrations/n8n/inatividade/validate-local.ps1
 ```
 

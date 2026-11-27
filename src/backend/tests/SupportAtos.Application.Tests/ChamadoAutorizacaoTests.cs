@@ -204,7 +204,7 @@ public class ChamadoAutorizacaoTests
             useCase.Handle("SA-1", new MudarStatusInput(StatusChamado.Resolvido)));
 
         Assert.Equal(StatusChamado.Aberto, chamado.Status);
-        Assert.Empty(chamado.LogsAuditoria);
+        Assert.DoesNotContain(chamado.LogsAuditoria, l => l.Acao == "StatusAlterado");
     }
 
     [Fact]

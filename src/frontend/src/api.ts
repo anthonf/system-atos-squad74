@@ -467,3 +467,23 @@ export const salvarConfiguracaoSla = (id: number | undefined, body: SalvarConfig
   request<ConfiguracaoSlaDto>(`/api/sla-categorias/configuracoes${id === undefined ? '' : `/${id}`}`, { method: id === undefined ? 'POST' : 'PUT', body, signal });
 export const listarEspecialidadesAgente = (id: number, signal?: AbortSignal) => request<number[]>(`/api/agentes/${id}/especialidades`, { signal });
 export const salvarEspecialidadesAgente = (id: number, ids: number[], signal?: AbortSignal) => request<void>(`/api/agentes/${id}/especialidades`, { method: 'PUT', body: ids, signal });
+
+export interface DesatribuicaoDto {
+  id: string; chamadoId: number; codigoPublico: string; solicitanteId: number;
+  justificativa: string; estado: 'Pendente' | 'Aceita' | 'Recusada' | 'Cancelada';
+  solicitanteNome: string | null; decisorNome: string | null; decisorId: number | null; criadoEm: string; decididoEm: string | null;
+}
+export interface NotificacaoDesatribuicaoDto {
+  id: string; codigoPublico: string; evento: 'Pendente' | 'Aceita' | 'Recusada' | 'Cancelada' | 'NaFila';
+  criadoEm: string; lidaEm: string | null;
+}
+export const listarDesatribuicoes = (codigo?: string, signal?: AbortSignal) =>
+  request<DesatribuicaoDto[]>(`/api/desatribuicoes${codigo ? `?codigo=${encodeURIComponent(codigo)}` : ''}`, { signal });
+export const solicitarDesatribuicao = (codigo: string, justificativa: string) =>
+  request<DesatribuicaoDto>(`/api/desatribuicoes/chamados/${encodeURIComponent(codigo)}`, { method: 'POST', body: { justificativa } });
+export const decidirDesatribuicao = (id: string, aceitar: boolean) =>
+  request<DesatribuicaoDto>(`/api/desatribuicoes/${encodeURIComponent(id)}/decisao`, { method: 'PUT', body: { aceitar } });
+export const listarNotificacoesDesatribuicao = (signal?: AbortSignal) =>
+  request<NotificacaoDesatribuicaoDto[]>('/api/desatribuicoes/notificacoes', { signal });
+export const lerNotificacaoDesatribuicao = (id: string) =>
+  request<void>(`/api/desatribuicoes/notificacoes/${encodeURIComponent(id)}/leitura`, { method: 'PUT' });

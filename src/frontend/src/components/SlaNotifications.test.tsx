@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { listarNotificacoesSla, marcarNotificacaoSlaLida, marcarTodasNotificacoesSlaLidas, type PaginaNotificacoesSlaDto } from '../api';
+import { listarNotificacoesDesatribuicao, listarNotificacoesSla, marcarNotificacaoSlaLida, marcarTodasNotificacoesSlaLidas, type PaginaNotificacoesSlaDto } from '../api';
 import { buildTheme } from '../theme';
 import type { Session, ThemeMode } from '../types';
 import i18n from '../i18n';
@@ -10,7 +10,7 @@ import SlaNotifications from './SlaNotifications';
 
 const auth = vi.hoisted(() => ({ epoch: 1, version: 1 }));
 vi.mock('../auth', () => ({ getAuthEpoch: () => auth.epoch, getTokenVersion: () => auth.version }));
-vi.mock('../api', () => ({ listarNotificacoesSla: vi.fn(), marcarNotificacaoSlaLida: vi.fn(), marcarTodasNotificacoesSlaLidas: vi.fn() }));
+vi.mock('../api', () => ({ listarNotificacoesDesatribuicao: vi.fn(), lerNotificacaoDesatribuicao: vi.fn(), listarNotificacoesSla: vi.fn(), marcarNotificacaoSlaLida: vi.fn(), marcarTodasNotificacoesSlaLidas: vi.fn() }));
 const session: Session = { usuarioId: 1, role: 'agente', nome: 'Equipe', empresa: null };
 let pagina: PaginaNotificacoesSlaDto;
 function Location() { return <div data-testid="location">{useLocation().pathname}</div>; }
@@ -20,7 +20,7 @@ const tree = (user = session, mode: ThemeMode = 'light') => <MemoryRouter><Theme
 const abrir = () => fireEvent.click(screen.getByRole('button', { name: /notificações/i }));
 
 beforeEach(async () => {
-  vi.resetAllMocks(); auth.epoch = 1; auth.version = 1;
+  vi.resetAllMocks(); vi.mocked(listarNotificacoesDesatribuicao).mockResolvedValue([]); auth.epoch = 1; auth.version = 1;
   await i18n.changeLanguage('pt');
   pagina = { pagina: 1, tamanho: 20, total: 2, naoLidas: 2, itens: [
     { id: 'id-resposta', codigoPublico: 'SA-RESP', dimensao: 'Resposta', nivel: 'Preventivo',

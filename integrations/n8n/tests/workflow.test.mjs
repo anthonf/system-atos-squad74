@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { buildWorkflow } from '../build-workflow.mjs';
+import { buildWorkflow } from '../scripts/setup/build-sla-workflow.mjs';
 
 const workflow = buildWorkflow();
 const node = name => workflow.nodes.find(n => n.name === name);
@@ -21,7 +21,7 @@ async function run(name, json, history = {}) {
 }
 
 test('JSON reproduzivel, desativado, sem credenciais/pinData e sem salvar execucoes', async () => {
-  assert.equal((await readFile(new URL('../supportatos-sla-email.workflow.json', import.meta.url), 'utf8')).replace(/\r\n/g, '\n'), JSON.stringify(workflow, null, 2) + '\n');
+  assert.equal((await readFile(new URL('../workflows/sla/supportatos-sla-email.workflow.json', import.meta.url), 'utf8')).replace(/\r\n/g, '\n'), JSON.stringify(workflow, null, 2) + '\n');
   assert.equal(workflow.active, false); assert.deepEqual(workflow.pinData, {});
   assert.equal(workflow.settings.saveDataSuccessExecution, 'none');
   assert.equal(workflow.settings.saveDataErrorExecution, 'none');

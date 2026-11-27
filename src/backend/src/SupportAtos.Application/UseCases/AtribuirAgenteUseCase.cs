@@ -10,7 +10,7 @@ namespace SupportAtos.Application.UseCases;
 
 /// <summary>
 /// Atribuição de chamados: supervisor/administrador pode atribuir a qualquer agente,
-/// usar atribuição automática ou desatribuir. O agente só pode atribuir o chamado a si mesmo.
+/// usar atribuição automática ou desatribuir. Agentes devem solicitar desatribuição.
 /// </summary>
 public class AtribuirAgenteUseCase
 {
@@ -42,27 +42,7 @@ public class AtribuirAgenteUseCase
         var ehGestor = usuarioAtual.Papel is PapelUsuario.Supervisor or PapelUsuario.Admin;
 
         if (!ehGestor)
-        {
-            if (input.Desatribuir)
-            {
-                throw new ForbiddenException("Apenas supervisor ou administrador pode desatribuir chamados.");
-            }
-
-            if (input.Automatico)
-            {
-                throw new ForbiddenException("Apenas supervisor ou administrador pode usar atribuição automática.");
-            }
-
-            if (!input.AgenteId.HasValue)
-            {
-                throw new ValidationException("Informe o agente para atribuição.");
-            }
-
-            if (input.AgenteId.Value != usuarioAtual.UsuarioIdInterno)
-            {
-                throw new ForbiddenException("Agente só pode atribuir chamados a si mesmo.");
-            }
-        }
+            throw new ForbiddenException("Apenas supervisor ou administrador pode atribuir chamados.");
 
         var chamado = await _distribuicao.ExecutarAsync(codigoPublico, async chamado =>
         {
@@ -99,14 +79,6 @@ public class AtribuirAgenteUseCase
                 {
                     throw new ValidationException("O usuário atribuído precisa ser da equipe (agente, supervisor ou admin).");
                 }
-            }
-
-            if (!ehGestor
-                && chamado.AgenteId.HasValue
-                && chamado.AgenteId != usuarioAtual.UsuarioIdInterno)
-            {
-                throw new ForbiddenException(
-                    "O chamado já está atribuído a outro agente. Peça ao supervisor para reatribuí-lo.");
             }
 
             chamado.AtribuirAgente(agenteId, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno, input.Automatico);

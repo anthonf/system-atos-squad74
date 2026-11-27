@@ -16,6 +16,8 @@ public class Chamado
 
     public GrupoEmpresa? GrupoEmpresa { get; private set; }
 
+    public int VersaoAtribuicao { get; private set; }
+
     public int? AgenteId { get; private set; }
 
     public Usuario? Agente { get; private set; }
@@ -177,6 +179,7 @@ public class Chamado
         }
 
         var log = LogAuditoria.RegistrarTransicaoStatus(this, executorId, Status, novoStatus, agora);
+        if (novoStatus is StatusChamado.Resolvido or StatusChamado.Fechado) VersaoAtribuicao++;
         Status = novoStatus;
         FechadoEm = novoStatus == StatusChamado.Fechado ? agora : null;
         AguardandoDesde = novoStatus == StatusChamado.AguardandoCliente ? agora : null;
@@ -193,6 +196,7 @@ public class Chamado
 
         if (AgenteId == agenteId) return;
         LogsAuditoria.Add(LogAuditoria.RegistrarAtribuicao(this, executorId, AgenteId, agenteId, agora, automatico));
+        VersaoAtribuicao++;
         AgenteId = agenteId;
         AtualizadoEm = agora;
     }

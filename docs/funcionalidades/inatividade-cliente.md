@@ -1,5 +1,7 @@
 # Issue #43 — inatividade do cliente
 
+> Este documento registra a entrega de backend da issue #43. O workflow n8n de inatividade foi adicionado depois; consulte [integrations/n8n/inatividade](../../integrations/n8n/inatividade/README.md).
+
 `POST /api/automacao/inatividade-cliente/execucoes` exige `X-Api-Key` do escopo `automacao`,
 usando a mesma policy da RF09. JWTs comuns e chaves do portal não autorizam a operação.
 Não há agendador, workflow n8n ou alteração de frontend nesta entrega.

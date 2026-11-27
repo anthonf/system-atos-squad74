@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {buildWorkflow} from './build-workflow.mjs';
+import {buildWorkflow} from '../scripts/setup/build-inatividade-workflow.mjs';
 const flow=buildWorkflow();
 const node=name=>flow.nodes.find(n=>n.name===name);
 const context={apiBaseUrl:'https://host.docker.internal:7099',tamanho:200,depoisId:0,lotes:0,totalAvaliados:0,totalFechados:0};
@@ -11,7 +11,7 @@ const code=(name,json,previous=context)=>vm.runInNewContext('(function(){'+node(
   $input:{first:()=>({json})},$:()=>({item:{json:previous}}),
 })[0].json;
 test('JSON reproduzivel, desativado, sem segredos ou dados de execucao',async()=>{
-  assert.equal((await readFile(new URL('./supportatos-inatividade-cliente.workflow.json',import.meta.url),'utf8')).replace(/\r\n/g,'\n'),JSON.stringify(flow,null,2)+'\n');
+  assert.equal((await readFile(new URL('../workflows/inatividade/supportatos-inatividade-cliente.workflow.json',import.meta.url),'utf8')).replace(/\r\n/g,'\n'),JSON.stringify(flow,null,2)+'\n');
   assert.equal(flow.active,false);assert.deepEqual(flow.pinData,{});
   assert.ok(flow.nodes.every(n=>!n.credentials));
   assert.equal(flow.settings.saveDataSuccessExecution,'none');assert.equal(flow.settings.saveDataErrorExecution,'none');
