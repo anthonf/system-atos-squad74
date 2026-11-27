@@ -1,75 +1,67 @@
-export interface AnexoDto {
-  id: number;
-  interacaoId: number;
-  nomeArquivo: string;
-  tipoMime: string;
-  tamanhoBytes: number;
-  criadoEm: string;
+// Anexos de arquivos/imagens na resposta ao cliente: regras de validação e utilitários.
+import type { Attachment } from './types';
+
+export const MAX_FILES = 5;
+export const MAX_FILE_MB = 25; // limite por arquivo (para 20 MB, troque aqui)
+export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+
+/** Imagens (sem SVG, que pode carregar script), PDF, Word, Excel, TXT e CSV. */
+const ALLOWED_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv'];
+const ALLOWED_MIME = new Set([
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain', 'text/csv', 'application/csv', 'application/vnd.ms-excel',
+]);
+/** Valor do atributo `accept` do <input type="file">. */
+export const ACCEPT_ATTR = [...ALLOWED_EXT.map((e) => `.${e}`), ...ALLOWED_MIME].join(',');
+
+/** Problema encontrado ao anexar; `key` é uma chave de tradução (validation.*). */
+export interface FileIssue {
+  key: string;
+  params: Record<string, unknown>;
 }
 
-export const ANEXO_TAMANHO_MAX = 10 * 1024 * 1024;
-export const ANEXOS_POR_ENVIO_MAX = 5;
-export const ANEXO_TOTAL_ENVIO_MAX = 25 * 1024 * 1024;
+const extensionOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
 
-export const ANEXO_EXTENSOES = [
-  '.png', '.jpg', '.jpeg', '.gif', '.webp',
-  '.pdf', '.txt', '.log', '.csv', '.docx', '.xlsx', '.pptx',
-] as const;
-
-export const ANEXO_ACCEPT = ANEXO_EXTENSOES.join(',');
-
-function extensao(nome: string): string {
-  const ponto = nome.lastIndexOf('.');
-  return ponto < 0 ? '' : nome.slice(ponto).toLowerCase();
+export function isAllowedFile(file: Pick<File, 'name' | 'type'>): boolean {
+  if (!ALLOWED_EXT.includes(extensionOf(file.name))) return false;
+  return file.type === '' || ALLOWED_MIME.has(file.type); // alguns sistemas não informam o tipo
 }
 
-function chaveArquivo(arquivo: File): string {
-  return `${arquivo.name}\u0000${arquivo.size}\u0000${arquivo.lastModified}`;
-}
+/** Separa o que pode ser anexado do que deve ser recusado (com o motivo de cada recusa). */
+export function validateNewFiles(existing: File[], incoming: File[]): { accepted: File[]; issues: FileIssue[] } {
+  const accepted: File[] = [];
+  const issues: FileIssue[] = [];
+  let limitReported = false;
 
-function nomeValido(nome: string): boolean {
-  return nome.trim().length > 0
-    && !/[\u0000-\u001F/\\]/.test(nome)
-    && !nome.endsWith('.')
-    && !nome.endsWith(' ');
-}
-
-export type ErroValidacaoAnexo =
-  | 'attachments.errors.count'
-  | 'attachments.errors.size'
-  | 'attachments.errors.total'
-  | 'attachments.errors.extension'
-  | 'attachments.errors.empty'
-  | 'attachments.errors.name'
-  | 'attachments.errors.duplicate';
-
-export function validarArquivosAnexo(arquivos: File[], selecionados: File[] = []): ErroValidacaoAnexo[] {
-  const erros = new Set<ErroValidacaoAnexo>();
-  const chaves = new Set(selecionados.map(chaveArquivo));
-  let tamanhoTotal = selecionados.reduce((total, arquivo) => total + arquivo.size, 0);
-
-  if (selecionados.length + arquivos.length > ANEXOS_POR_ENVIO_MAX) erros.add('attachments.errors.count');
-
-  for (const arquivo of arquivos) {
-    if (arquivo.size === 0) erros.add('attachments.errors.empty');
-    if (arquivo.size > ANEXO_TAMANHO_MAX) erros.add('attachments.errors.size');
-    if (!ANEXO_EXTENSOES.includes(extensao(arquivo.name) as typeof ANEXO_EXTENSOES[number])) {
-      erros.add('attachments.errors.extension');
+  for (const file of incoming) {
+    const duplicate = [...existing, ...accepted].some((f) => f.name === file.name && f.size === file.size);
+    if (duplicate) continue;
+    if (file.size === 0) { issues.push({ key: 'validation.attachEmpty', params: { name: file.name } }); continue; }
+    if (file.size > MAX_FILE_BYTES) { issues.push({ key: 'validation.attachSize', params: { name: file.name, size: MAX_FILE_MB } }); continue; }
+    if (!isAllowedFile(file)) { issues.push({ key: 'validation.attachType', params: { name: file.name } }); continue; }
+    if (existing.length + accepted.length >= MAX_FILES) {
+      if (!limitReported) { issues.push({ key: 'validation.attachMax', params: { max: MAX_FILES } }); limitReported = true; }
+      continue;
     }
-    if (!nomeValido(arquivo.name)) erros.add('attachments.errors.name');
-
-    const chave = chaveArquivo(arquivo);
-    if (chaves.has(chave)) erros.add('attachments.errors.duplicate');
-    chaves.add(chave);
-    tamanhoTotal += arquivo.size;
+    accepted.push(file);
   }
-
-  if (tamanhoTotal > ANEXO_TOTAL_ENVIO_MAX) erros.add('attachments.errors.total');
-  return [...erros];
+  return { accepted, issues };
 }
 
-export function formatarBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale = 'pt-BR'): string {
+  const nf = (n: number, digits: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(bytes % (1024 * 1024) === 0 ? 0 : 1)} MB`;
+  if (bytes < 1024 * 1024) return `${nf(bytes / 1024, 0)} KB`;
+  return `${nf(bytes / (1024 * 1024), 1)} MB`;
+}
+
+export const isImageFile = (file: Pick<File, 'type'>) => file.type.startsWith('image/');
+export const isImageAttachment = (a: Pick<Attachment, 'mime'>) => a.mime.startsWith('image/');
+
+/** Converte um arquivo escolhido em anexo da mensagem (por enquanto só em memória: object URL). */
+export function toAttachment(file: File): Attachment {
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return { id, name: file.name, size: file.size, mime: file.type, url: URL.createObjectURL(file) };
 }

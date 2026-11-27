@@ -1,7 +1,7 @@
 // Fila / "Meus chamados" — template de tela do DS: título, <ResumeBar />, <Options />, chips de filtro e <TableGrid />.
 // Só renderização; estado e regras em useApp.ts.
 import React from 'react';
-import { Box, Button, IconButton, Paper, Tooltip, Typography, Stack, CircularProgress } from '@mui/material';
+import { Box, Button, IconButton, Paper, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
   Add, AccessTime, ChevronRight, ConfirmationNumberOutlined, FileDownloadOutlined, HeadsetMicOutlined, InboxOutlined, Refresh,
@@ -9,28 +9,32 @@ import {
 } from '@mui/icons-material';
 import { STATUS } from '../../data';
 import { dayjs, formatDateTime } from '../../dates';
-import type { StatusKey, Ticket } from '../../types';
+import type { Role, Session, StatusKey, Ticket } from '../../types';
 import ColumnSelector from '../ColumnSelector';
 import FilterChips from '../FilterChips';
 import Options from '../Options';
 import ResumeBar from '../ResumeBar';
 import TableGrid from '../TableGrid';
 import type { TableGridColumn } from '../TableGrid';
-import { Eyebrow, hasSlaViolation, isAtRisk, PriorityLabel, SlaStateBadge, StatusChip, visuallyHidden } from '../ui';
+import { Eyebrow, isAtRisk, PriorityLabel, StatusChip, visuallyHidden } from '../ui';
 import CustomerInsights from './CustomerInsights';
 import FiltersDialog from './FiltersDialog';
 import { useTicketList } from './useApp';
 
-import type { TicketListProps } from './useApp';
-export { NewTicketModal } from './NewTicketModal';
+interface TicketListProps {
+  tickets: Ticket[];
+  role: Role;
+  user: Session;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+}
 
 const PRIORITY_RANK = { alta: 3, media: 2, baixa: 1 } as const;
 const STATUS_ORDER = Object.keys(STATUS) as StatusKey[];
 
-export default function TicketList(props: TicketListProps) {
+export default function TicketList({ tickets, role, user, onOpen, onNew }: TicketListProps) {
   const { t } = useTranslation();
-  const { onOpen, onNew, loading, error } = props;
-  const l = useTicketList(props);
+  const l = useTicketList({ tickets, role, user });
 
   const allColumns: TableGridColumn<Ticket>[] = [
     {
@@ -56,7 +60,7 @@ export default function TicketList(props: TicketListProps) {
     { id: 'opened', header: t('tickets.table.opened'), hideBelow: 'md', nowrap: true, sortValue: (x) => dayjs(x.abertura).valueOf(), render: (x) => formatDateTime(x.abertura) },
     { id: 'priority', header: t('tickets.table.priority'), hideBelow: 'sm', sortValue: (x) => PRIORITY_RANK[x.prioridade], render: (x) => <PriorityLabel level={x.prioridade} /> },
     { id: 'agent', header: t('tickets.table.agent'), hideBelow: 'md', sortValue: (x) => x.agente ?? '', render: (x) => <Box sx={{ color: 'text.secondary' }}>{x.agente || t('tickets.table.noAgent')}</Box> },
-    { id: 'status', header: t('tickets.table.status'), sortValue: (x) => STATUS_ORDER.indexOf(x.status), render: (x) => <Stack spacing={0.5} alignItems="flex-start"><StatusChip status={x.status} />{hasSlaViolation(x) && <SlaStateBadge estado="Violado" />}</Stack> },
+    { id: 'status', header: t('tickets.table.status'), sortValue: (x) => STATUS_ORDER.indexOf(x.status), render: (x) => <StatusChip status={x.status} /> },
   ];
   const columns = allColumns.filter((c) => l.allColumnIds.includes(c.id));
 
@@ -92,17 +96,7 @@ export default function TicketList(props: TicketListProps) {
 
       <FilterChips filters={l.chips} />
 
-      {error && <Paper variant="outlined" sx={{ p: 2, mb: 1.5, borderColor: 'error.main' }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-          <Typography color="error">{t('tickets.loadError')}</Typography>
-          <Button onClick={l.refresh} startIcon={<Refresh />}>{t('common.tryAgain')}</Button>
-        </Stack>
-      </Paper>}
-      {loading && l.scoped.length === 0 && !error ? (
-        <Paper variant="outlined" sx={{ py: 6, textAlign: 'center' }}>
-          <CircularProgress size={24} /><Typography mt={1.5}>{t('common.loading')}</Typography>
-        </Paper>
-      ) : noResults ? (
+      {noResults ? (
         <Paper variant="outlined" sx={{ py: 8, textAlign: 'center' }}>
           {l.scoped.length === 0 ? <InboxOutlined sx={{ fontSize: 30, color: 'text.disabled' }} /> : <Search sx={{ fontSize: 28, color: 'text.disabled' }} />}
           <Typography sx={{ fontWeight: 500, mt: 1 }}>
@@ -127,7 +121,7 @@ export default function TicketList(props: TicketListProps) {
         />
       )}
 
-      {l.filtersOpen && <FiltersDialog value={l.filters} produtos={l.produtos} onApply={l.setFilters} onClose={l.closeFilters} />}
+      {l.filtersOpen && <FiltersDialog value={l.filters} onApply={l.setFilters} onClose={l.closeFilters} />}
 
       {l.isClient && l.scoped.length > 0 && <CustomerInsights tickets={l.scoped} />}
     </Box>

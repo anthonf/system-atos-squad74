@@ -1,126 +1,61 @@
-import { yupResolver } from '@hookform/resolvers/yup';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import * as yup from 'yup';
-import type { ConviteFuncionarioDto, FuncionarioListaDto, PapelInterno } from '../../api';
-import { ApiError, cadastrarUsuario, isConviteFuncionario, listarFuncionarios } from '../../api';
+// Estado da tela de cadastro de usuários: grupos, usuários do grupo escolhido, busca e abertura do modal.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { listarGruposEmpresa, listarUsuariosDoGrupo } from '../../api';
+import type { GrupoEmpresaDto, UsuarioDto } from '../../api';
+import i18n from '../../i18n';
 import { notifyApiError } from '../../notify';
 
-export const PAPEIS: PapelInterno[] = ['Agente', 'Supervisor', 'Admin'];
+export function useUserAdmin() {
+  const [grupos, setGrupos] = useState<GrupoEmpresaDto[]>([]);
+  const [loadingGrupos, setLoadingGrupos] = useState(true);
+  const [gruposError, setGruposError] = useState(false);
+  const [grupoId, setGrupoId] = useState('');
+  const [usuarios, setUsuarios] = useState<UsuarioDto[]>([]);
+  const [loadingUsuarios, setLoadingUsuarios] = useState(false);
+  const [q, setQ] = useState('');
+  const [dialogOpen, setDialogOpen] = useState(false);
 
-const userSchema = yup.object({
-  nome: yup.string().trim().required('validation.required').max(150, 'validation.maxLength'),
-  email: yup.string().trim().required('validation.required').email('validation.email').max(255, 'validation.maxLength'),
-  papel: yup.string().oneOf(PAPEIS, 'validation.required').required('validation.required'),
-});
-export type UserForm = yup.InferType<typeof userSchema>;
+  const carregarGrupos = useCallback(() => {
+    setLoadingGrupos(true);
+    setGruposError(false);
+    listarGruposEmpresa()
+      .then((lista) => {
+        setGrupos(lista);
+        setGrupoId((atual) => atual || (lista[0] ? String(lista[0].id) : ''));
+      })
+      .catch((e: unknown) => { setGruposError(true); notifyApiError(e, i18n.t('users.loadGroupsError')); })
+      .finally(() => setLoadingGrupos(false));
+  }, []);
 
-export function useApp() {
-  const { t } = useTranslation();
+  const carregarUsuarios = useCallback((id: string) => {
+    setLoadingUsuarios(true);
+    listarUsuariosDoGrupo(Number(id))
+      .then(setUsuarios)
+      .catch((e: unknown) => { setUsuarios([]); notifyApiError(e, i18n.t('users.loadUsersError')); })
+      .finally(() => setLoadingUsuarios(false));
+  }, []);
 
-  const { control, handleSubmit, reset, setError, watch, formState: { isSubmitting } } = useForm<UserForm>({
-    resolver: yupResolver(userSchema),
-    mode: 'onTouched',
-    defaultValues: { nome: '', email: '', papel: 'Agente' },
-  });
-  const papel = watch('papel');
-
-  const [convite, setConvite] = useState<ConviteFuncionarioDto | null>(null);
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
-  const linkRef = useRef<HTMLInputElement>(null);
-  const inviteLink = convite
-    ? `${window.location.origin}/ativar#token=${encodeURIComponent(convite.tokenAtivacao)}`
-    : '';
-  const [funcionarios, setFuncionarios] = useState<FuncionarioListaDto[]>([]);
-  const [carregandoFuncionarios, setCarregandoFuncionarios] = useState(false);
-  const [erroFuncionarios, setErroFuncionarios] = useState<string | null>(null);
-
-  const onSubmit = async (data: UserForm) => {
-    // Nao substituir o unico convite antes da confirmacao explicita do administrador.
-    if (convite) return;
-    setCopyStatus('idle');
-    try {
-      const criado = await cadastrarUsuario({
-        nome: data.nome,
-        email: data.email,
-        grupoEmpresaId: null,
-        papel: data.papel as PapelInterno,
-      });
-      if (!mounted.current) return;
-      if (!isConviteFuncionario(criado)) {
-        toast.error(t('users.unexpectedInvite'));
-        return;
-      }
-      toast.success(t('users.created', { name: criado.nome }));
-      reset({ nome: '', email: '', papel: data.papel });
-      setConvite(criado);
-      void carregarFuncionarios();
-    } catch (err) {
-      if (!mounted.current) return;
-      // 409: e-mail já cadastrado — mostra no próprio campo.
-      if (err instanceof ApiError && err.status === 409) setError('email', { type: 'server', message: t('users.emailExists') });
-      else notifyApiError(err, t('users.createError'));
-    }
-  };
-
-  const mounted = useRef(false);
-  const requestVersion = useRef(0);
-  const carregarFuncionarios = useCallback(async () => {
-    const version = ++requestVersion.current;
-    if (!mounted.current) return;
-    setCarregandoFuncionarios(true);
-    setErroFuncionarios(null);
-    try {
-      const data = await listarFuncionarios();
-      if (mounted.current && version === requestVersion.current) setFuncionarios(data);
-    } catch {
-      if (mounted.current && version === requestVersion.current) setErroFuncionarios(t('api.generic'));
-    } finally {
-      if (mounted.current && version === requestVersion.current) setCarregandoFuncionarios(false);
-    }
-  }, [t]);
-
+  useEffect(carregarGrupos, [carregarGrupos]);
   useEffect(() => {
-    mounted.current = true;
-    void carregarFuncionarios();
-    return () => { mounted.current = false; requestVersion.current++; };
-  }, [carregarFuncionarios]);
+    if (grupoId) carregarUsuarios(grupoId);
+    else setUsuarios([]);
+  }, [grupoId, carregarUsuarios]);
 
-  const copyInvite = async () => {
-    if (!inviteLink) return;
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(inviteLink);
-      if (mounted.current) setCopyStatus('copied');
-    } catch {
-      // Mantém o campo selecionável para cópia manual quando a Clipboard API não está disponível.
-      if (!mounted.current) return;
-      setCopyStatus('error');
-      linkRef.current?.focus();
-      linkRef.current?.select();
-    }
+  const filtered = useMemo(
+    () => usuarios.filter((u) => !q || `${u.nome} ${u.email}`.toLowerCase().includes(q.toLowerCase())),
+    [usuarios, q],
+  );
+
+  /** Depois de cadastrar: fecha o modal e mostra o grupo do novo usuário já atualizado. */
+  const onCreated = (_user: UsuarioDto, grupoDoUsuario: string) => {
+    setDialogOpen(false);
+    if (grupoDoUsuario === grupoId) carregarUsuarios(grupoId);
+    else setGrupoId(grupoDoUsuario);
   };
-
-  const dismissInvite = () => { setConvite(null); setCopyStatus('idle'); };
 
   return {
-    t,
-    control,
-    handleSubmit,
-    isSubmitting,
-    papel,
-    convite,
-    copyStatus,
-    linkRef,
-    inviteLink,
-    funcionarios,
-    carregandoFuncionarios,
-    erroFuncionarios,
-    onSubmit,
-    carregarFuncionarios,
-    copyInvite,
-    dismissInvite,
+    grupos, loadingGrupos, gruposError, carregarGrupos, grupoId, setGrupoId, grupoAtual: grupos.find((g) => String(g.id) === grupoId),
+    usuarios: filtered, loadingUsuarios, q, setQ, recarregar: () => grupoId && carregarUsuarios(grupoId),
+    dialogOpen, openDialog: () => setDialogOpen(true), closeDialog: () => setDialogOpen(false), onCreated,
   };
 }

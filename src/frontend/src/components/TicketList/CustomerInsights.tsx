@@ -75,4 +75,3 @@ export default function CustomerInsights({ tickets }: { tickets: Ticket[] }) {
     </Box>
   );
 }
-
