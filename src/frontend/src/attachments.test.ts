@@ -1,57 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, isAllowedFile, MAX_FILE_BYTES, MAX_FILES, validateNewFiles } from './attachments';
+import {
+  ANEXO_TAMANHO_MAX,
+  formatarBytes,
+  validarArquivosAnexo,
+} from './attachments';
 
-const file = (name: string, size = 1000, type = '') => new File([new Uint8Array(size)], name, { type });
+const arquivo = (nome: string, tamanho = 10, ultimaAlteracao = 1) => {
+  const dados = new File(['x'], nome, { type: 'application/octet-stream' });
+  Object.defineProperty(dados, 'size', { value: tamanho });
+  Object.defineProperty(dados, 'lastModified', { value: ultimaAlteracao });
+  return dados;
+};
 
-describe('isAllowedFile', () => {
-  it('aceita imagens, PDF, Office, TXT e CSV', () => {
-    for (const name of ['foto.png', 'foto.JPG', 'laudo.pdf', 'cartas.docx', 'planilha.xlsx', 'log.txt', 'dados.csv']) {
-      expect(isAllowedFile({ name, type: '' })).toBe(true);
-    }
+describe('validarArquivosAnexo', () => {
+  it('aceita arquivos dentro dos limites', () => {
+    expect(validarArquivosAnexo([arquivo('relatorio.txt')])).toEqual([]);
   });
 
-  it('recusa executáveis, SVG e arquivos sem extensão', () => {
-    for (const name of ['virus.exe', 'script.js', 'imagem.svg', 'pagina.html', 'semextensao']) {
-      expect(isAllowedFile({ name, type: '' })).toBe(false);
-    }
+  it('rejeita extensão fora da allowlist', () => {
+    expect(validarArquivosAnexo([arquivo('script.exe')])).toContain('attachments.errors.extension');
   });
 
-  it('recusa extensão permitida com tipo incompatível', () => {
-    expect(isAllowedFile({ name: 'foto.png', type: 'application/x-msdownload' })).toBe(false);
-  });
-});
-
-describe('validateNewFiles', () => {
-  it('aceita arquivos válidos', () => {
-    const { accepted, issues } = validateNewFiles([], [file('a.png', 10, 'image/png'), file('b.pdf', 10, 'application/pdf')]);
-    expect(accepted).toHaveLength(2);
-    expect(issues).toHaveLength(0);
+  it('rejeita arquivo vazio e acima do limite individual', () => {
+    expect(validarArquivosAnexo([arquivo('vazio.txt', 0)])).toContain('attachments.errors.empty');
+    expect(validarArquivosAnexo([arquivo('grande.txt', ANEXO_TAMANHO_MAX + 1)])).toContain('attachments.errors.size');
   });
 
-  it('recusa arquivo vazio, grande demais e de tipo não permitido, dizendo o motivo', () => {
-    const { accepted, issues } = validateNewFiles([], [file('vazio.png', 0), file('grande.pdf', MAX_FILE_BYTES + 1), file('x.exe', 10)]);
-    expect(accepted).toHaveLength(0);
-    expect(issues.map((i) => i.key)).toEqual(['validation.attachEmpty', 'validation.attachSize', 'validation.attachType']);
+  it('rejeita quantidade, total e duplicidade', () => {
+    const quatro = [
+      arquivo('a.txt', 10, 1), arquivo('b.txt', 10, 2),
+      arquivo('c.txt', 10, 3), arquivo('d.txt', 10, 4),
+    ];
+    const erros = validarArquivosAnexo([arquivo('e.txt', 10, 5),arquivo('a.txt', 10, 1)], quatro);
+    expect(erros).toContain('attachments.errors.count');
+    expect(erros).toContain('attachments.errors.duplicate');
+    expect(validarArquivosAnexo([arquivo('total.txt', 26 * 1024 * 1024)])).toContain('attachments.errors.total');
   });
 
-  it(`aceita no máximo ${MAX_FILES} arquivos no total`, () => {
-    const existing = Array.from({ length: MAX_FILES - 1 }, (_, i) => file(`f${i}.txt`, 10 + i));
-    const { accepted, issues } = validateNewFiles(existing, [file('novo1.txt', 99), file('novo2.txt', 98)]);
-    expect(accepted).toHaveLength(1);
-    expect(issues).toEqual([{ key: 'validation.attachMax', params: { max: MAX_FILES } }]);
+  it('rejeita nomes com caminho ou terminação inválida', () => {
+    expect(validarArquivosAnexo([arquivo('../segredo.txt')])).toContain('attachments.errors.name');
+    expect(validarArquivosAnexo([arquivo('relatorio.txt.')])).toContain('attachments.errors.name');
   });
 
-  it('ignora o mesmo arquivo escolhido duas vezes', () => {
-    const a = file('a.txt', 10);
-    const { accepted } = validateNewFiles([a], [file('a.txt', 10)]);
-    expect(accepted).toHaveLength(0);
-  });
-});
-
-describe('formatBytes', () => {
-  it('formata B, KB e MB', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(2048)).toBe('2 KB');
-    expect(formatBytes(1.5 * 1024 * 1024, 'en-US')).toBe('1.5 MB');
+  it('formata tamanhos legíveis', () => {
+    expect(formatarBytes(512)).toBe('512 B');
+    expect(formatarBytes(2048)).toBe('2 KB');
+    expect(formatarBytes(10 * 1024 * 1024)).toBe('10 MB');
   });
 });

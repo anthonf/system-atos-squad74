@@ -35,7 +35,7 @@ export default function FormTextField<T extends FieldValues>({
         <Box>
           {topLabel && label && (
             <FormLabel htmlFor={inputId} required={textFieldProps.required} error={Boolean(fieldState.error)}
-              sx={{ display: 'block', mb: 0.75, fontSize: 12, fontWeight: 500, color: 'text.secondary' }}>
+              sx={{ display: 'block', mb: 0.75, fontSize: 13, fontWeight: 700, color: 'text.secondary' }}>
               {label}
             </FormLabel>
           )}

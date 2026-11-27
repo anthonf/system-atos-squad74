@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SvgIconComponent } from '@mui/icons-material';
-import { BarChartOutlined, ConfirmationNumberOutlined, HeadsetMicOutlined, ManageAccountsOutlined, SettingsOutlined } from '@mui/icons-material';
+import { BarChartOutlined, ConfirmationNumberOutlined, HeadsetMicOutlined, ManageAccountsOutlined, SettingsOutlined, ShieldOutlined } from '@mui/icons-material';
 import type { Session } from '../../types';
 
 export interface NavItem { path: string; label: string; icon: SvgIconComponent }
@@ -21,7 +21,7 @@ export function useNavGroups(session: Session) {
       ],
     },
     ...(session.role === 'admin'
-      ? [{ id: 'admin', label: t('nav.groups.admin'), icon: SettingsOutlined, items: [{ path: '/usuarios', label: t('nav.users'), icon: ManageAccountsOutlined }] }]
+      ? [{ id: 'admin', label: t('nav.groups.admin'), icon: SettingsOutlined, items: [{ path: '/sla', label: t('slaAdmin.title'), icon: ShieldOutlined }, { path: '/usuarios', label: t('nav.users'), icon: ManageAccountsOutlined }] }]
       : []),
   ];
 
