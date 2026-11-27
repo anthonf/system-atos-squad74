@@ -33,7 +33,7 @@
 | Categoria | Conteúdo |
 |---|---|
 | [Arquitetura](arquitetura/README.md) | camadas, stack, estrutura, dados e integrações |
-| [Desenvolvimento](desenvolvimento/README.md) | setup local, autenticação interna, auditoria e comandos |
+| [Desenvolvimento](desenvolvimento/README.md) | setup local, [banco de dados](desenvolvimento/banco-de-dados.md), autenticação interna, auditoria e comandos |
 | [API](api/README.md) | grupos de endpoints, autenticação, policies e convenções |
 | [Funcionalidades](funcionalidades/README.md) | chamados, SLA, anexos, automações, usuários e experiência |
 | [QA](qa/README.md) | suítes, relatórios e evidências de teste |

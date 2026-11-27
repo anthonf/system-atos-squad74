@@ -13,6 +13,7 @@ Guia de preparação, execução e manutenção do ambiente de desenvolvimento.
 
 | Documento | Conteúdo |
 |---|---|
+| [Banco de dados](banco-de-dados.md) | migrations, operação oficial, scripts legados e proposta de massa de demonstração |
 | [Preparação e execução local](setup-local.md) | setup, start, PostgreSQL, EF Core, migrations, bootstrap, verificações sem banco |
 | [Autenticação própria — Fase 3](autenticacao-fase3.md) | login interno, convite de ativação, bootstrap do primeiro Admin |
 | [Auditoria da autenticação](auditoria-autenticacao-backend.md) | correções de segurança, rotação de refresh token, CSRF |

@@ -120,7 +120,7 @@ $env:ASPNETCORE_ENVIRONMENT = 'Development'
 dotnet run --no-launch-profile --project src/SupportAtos.Api -- --bootstrap-admin
 ```
 
-O comando pede senha sem eco, exige confirmação do banco e grava um marcador persistente. Não aplicar SQL histórico (`database/`, `seed.sql`, `seed_mock.sql`) no fluxo recomendado.
+O comando pede senha sem eco, exige confirmação do banco e grava um marcador persistente. Não aplicar SQL histórico no fluxo recomendado; consulte a [classificação dos scripts e o procedimento do banco](../../docs/desenvolvimento/banco-de-dados.md).
 
 ## Endpoints
 

@@ -2,6 +2,8 @@
 
 > **Documento histórico.** Registro da fase de autenticação por API key e JWT anterior à autenticação interna por e-mail/senha. Alguns trechos citam SSO, login mock no frontend e URLs HTTP antigas. Para o comportamento atual, consulte [Autenticação](../api/autenticacao.md) e [Autenticação própria — Fase 3](../desenvolvimento/autenticacao-fase3.md).
 
+> **Realocação documental:** o antigo `src/backend/database/seed.sql` está preservado em [database/seed.sql](database/seed.sql). O comando de importação abaixo é histórico e não deve ser executado; esse seed usa schema obsoleto. Consulte o [guia atual do banco](../desenvolvimento/banco-de-dados.md).
+
 ## Objetivo
 
 Este documento descreve como a API do SupportAtos autentica e autoriza:

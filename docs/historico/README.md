@@ -4,6 +4,7 @@ Registros de fases anteriores, contratos superados e relatórios de implementaç
 
 | Documento | Conteúdo | Estado |
 |---|---|---|
+| [Banco de dados](database/README.md) | DDL e seed realocados; correspondência de caminhos | histórico, sem execução no onboarding |
 | [Contrato de integração RF10](contrato-integracao-rf10.md) | proposta original de contrato para abertura de chamado com usuário/grupo | superado pelo Swagger e pela implementação atual |
 | [Autenticação por API key e JWT](autenticacao-api-key-e-jwt.md) | referência da fase anterior ao login interno por e-mail/senha | histórico; alguns trechos citam SSO, login mock e URLs antigas |
 | [Autenticação própria — Fase 3](../desenvolvimento/autenticacao-fase3.md) | implementação do login interno, convite e bootstrap do Admin | vigente |

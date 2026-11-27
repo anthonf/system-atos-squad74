@@ -157,16 +157,7 @@ Guardar a conexão em User Secrets da API ou ambiente do processo. User Secrets 
 
 ## Schema, dados de desenvolvimento e Admin
 
-Migrations em `src/backend/src/SupportAtos.Infrastructure/Migrations` são a fonte oficial do schema. O PostgreSQL cria o banco configurado no primeiro uso de volume vazio. A API não aplica migrations automaticamente; o seeder Development existente cria apenas grupos quando a tabela está vazia e exige schema previamente atualizado.
-
-Não executar SQLs históricos de `database/`, `src/backend/database/` ou do Compose legado no fluxo recomendado. `seed.sql` usa a tabela antiga `sla_categoria`; `seed_mock.sql` cria Admin sem credencial e impede o bootstrap. Arquivos preservados. Um seed funcional idempotente de SLA/grupos ainda será preparado; iniciar a API e fazer login não garante abertura de chamados sem esses dados e vínculos empresariais.
-
-Em banco existente, conferir destino, histórico e backup antes de migrations. Para futura preparação autorizada, a partir da raiz:
-
-```powershell
-# ALTERA o schema; não é uma verificação estática.
-dotnet ef database update --project src/backend/src/SupportAtos.Infrastructure --startup-project src/backend/src/SupportAtos.Api -- --environment Development
-```
+O [guia de banco de dados](banco-de-dados.md) centraliza a fonte oficial do schema, o histórico das migrations, o procedimento de atualização, a classificação dos SQLs e a proposta de massa de demonstração. A API não aplica migrations automaticamente; o seeder Development cria somente empresas e exige schema atualizado. Não usar SQLs históricos para preparar o ambiente.
 
 Após schema atualizado, criar o primeiro Admin pelo bootstrap interativo existente:
 
