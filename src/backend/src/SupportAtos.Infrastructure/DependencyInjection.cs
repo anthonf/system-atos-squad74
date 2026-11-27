@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IFuncionarioAutenticacaoRepository, FuncionarioAutenticacaoRepository>();
         services.AddScoped<IChamadoRepository, ChamadoRepository>();
+        services.AddScoped<IDistribuicaoRepository, DistribuicaoRepository>();
         services.AddScoped<IMonitoramentoSlaRepository, MonitoramentoSlaRepository>();
         services.AddScoped<IEntregaAlertaSlaRepository, EntregaAlertaSlaRepository>();
         services.AddScoped<INotificacaoSlaRepository, NotificacaoSlaRepository>();
@@ -43,6 +44,9 @@ public static class DependencyInjection
 
         services.Configure<WebhookSettings>(configuration.GetSection(WebhookSettings.SectionName));
         services.AddHttpClient("webhooks");
+        services.Configure<DistribuicaoWebhookSettings>(configuration.GetSection("DistribuicaoWebhook"));
+        services.AddHttpClient("distribuicao").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton<INotificadorDistribuicao, NotificadorDistribuicao>();
         services.AddSingleton<IWebhookDispatcher, HttpWebhookDispatcher>();
 
         services.AddHostedService<DevelopmentDbSeeder>();

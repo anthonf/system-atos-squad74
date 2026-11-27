@@ -15,17 +15,20 @@ public class CriarChamadoUseCase
     private readonly ISlaCategoriaRepository _slaCategoriaRepository;
     private readonly IChamadoRepository _chamadoRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificadorDistribuicao? _distribuicao;
 
     public CriarChamadoUseCase(
         ICurrentUser currentUser,
         ISlaCategoriaRepository slaCategoriaRepository,
         IChamadoRepository chamadoRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        INotificadorDistribuicao? distribuicao = null)
     {
         _currentUser = currentUser;
         _slaCategoriaRepository = slaCategoriaRepository;
         _chamadoRepository = chamadoRepository;
         _unitOfWork = unitOfWork;
+        _distribuicao = distribuicao;
     }
 
     public Task<ChamadoDto> Handle(CriarChamadoInput input, CancellationToken cancellationToken = default)
@@ -69,6 +72,9 @@ public class CriarChamadoUseCase
 
         await _chamadoRepository.AddAsync(chamado, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_distribuicao is not null)
+            await _distribuicao.EnviarAsync(WebhookEvent.De(chamado, WebhookEvent.EventoCriado), cancellationToken);
 
         return DtoMapper.ToDto(chamado, usuarioAtual.Nome, usuarioAtual.NomeGrupo);
     }

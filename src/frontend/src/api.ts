@@ -465,3 +465,5 @@ export const listarConfiguracoesSla = (signal?: AbortSignal) =>
   request<ConfiguracaoSlaDto[]>('/api/sla-categorias/configuracoes', { signal });
 export const salvarConfiguracaoSla = (id: number | undefined, body: SalvarConfiguracaoSlaInput, signal?: AbortSignal) =>
   request<ConfiguracaoSlaDto>(`/api/sla-categorias/configuracoes${id === undefined ? '' : `/${id}`}`, { method: id === undefined ? 'POST' : 'PUT', body, signal });
+export const listarEspecialidadesAgente = (id: number, signal?: AbortSignal) => request<number[]>(`/api/agentes/${id}/especialidades`, { signal });
+export const salvarEspecialidadesAgente = (id: number, ids: number[], signal?: AbortSignal) => request<void>(`/api/agentes/${id}/especialidades`, { method: 'PUT', body: ids, signal });

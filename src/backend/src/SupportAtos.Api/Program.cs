@@ -68,6 +68,8 @@ var webhookSettings = builder.Configuration
     .GetSection(WebhookSettings.SectionName)
     .Get<WebhookSettings>() ?? new WebhookSettings();
 WebhookSettingsValidator.Validar(webhookSettings, builder.Environment);
+var distribuicaoWebhook = builder.Configuration.GetSection("DistribuicaoWebhook").Get<DistribuicaoWebhookSettings>() ?? new();
+WebhookSettingsValidator.Validar(new WebhookSettings { PortalUrl = distribuicaoWebhook.Url, ApiKey = distribuicaoWebhook.ApiKey }, builder.Environment);
 
 var anexosSettings = builder.Configuration
     .GetSection(AnexosSettings.SectionName)

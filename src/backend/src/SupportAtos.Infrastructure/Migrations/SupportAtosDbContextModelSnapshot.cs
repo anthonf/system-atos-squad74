@@ -731,6 +731,23 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.ToTable("usuario_credencial", (string)null);
                 });
 
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioEspecialidade", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<int>("SlaCategoriaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_config_id");
+
+                    b.HasKey("UsuarioId", "SlaCategoriaId");
+
+                    b.HasIndex("SlaCategoriaId");
+
+                    b.ToTable("usuario_especialidade", (string)null);
+                });
+
             modelBuilder.Entity("SupportAtos.Domain.Entities.AlertaSla", b =>
                 {
                     b.HasOne("SupportAtos.Domain.Entities.Chamado", null)
@@ -892,6 +909,21 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioEspecialidade", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.SlaCategoria", null)
+                        .WithMany()
+                        .HasForeignKey("SlaCategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupportAtos.Domain.Entities.Usuario", null)
+                        .WithMany("Especialidades")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SupportAtos.Domain.Entities.AlertaSla", b =>
                 {
                     b.Navigation("Entregas");
@@ -926,6 +958,8 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.Navigation("Chamados");
 
                     b.Navigation("Credencial");
+
+                    b.Navigation("Especialidades");
 
                     b.Navigation("Interacoes");
 

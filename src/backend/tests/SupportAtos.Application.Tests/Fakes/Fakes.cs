@@ -362,3 +362,16 @@ public static class TestExtensions
         typeof(T).GetProperty(propertyName)!.SetValue(entity, value);
     }
 }
+
+public sealed class FakeDistribuicaoRepository(IChamadoRepository chamados) : IDistribuicaoRepository
+{
+    public async Task<Chamado?> ExecutarAsync(string codigo, Func<Chamado, Task> aplicar, CancellationToken ct)
+    {
+        var c = await chamados.GetByCodigoPublicoAsync(codigo, ct);
+        if (c is not null) await aplicar(c);
+        return c;
+    }
+    public Task<IReadOnlyList<string>> PendentesAsync(int depoisId, int tamanho, CancellationToken ct) => throw new NotSupportedException();
+    public Task<IReadOnlyList<int>> EspecialidadesAsync(int usuarioId, CancellationToken ct) => throw new NotSupportedException();
+    public Task ConfigurarEspecialidadesAsync(int usuarioId, IReadOnlyCollection<int> categorias, CancellationToken ct) => throw new NotSupportedException();
+}

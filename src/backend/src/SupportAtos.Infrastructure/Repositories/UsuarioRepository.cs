@@ -72,7 +72,8 @@ public class UsuarioRepository : IUsuarioRepository
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Usuario>> ListarAgentesAsync(CancellationToken cancellationToken = default)
-        => await _context.Usuarios
+        => await _context.Usuarios.AsNoTracking()
+            .Include(u => u.Credencial).Include(u => u.Especialidades)
             .Where(u => u.Papel == Domain.Enums.PapelUsuario.Agente
                 || u.Papel == Domain.Enums.PapelUsuario.Supervisor
                 || u.Papel == Domain.Enums.PapelUsuario.Admin)

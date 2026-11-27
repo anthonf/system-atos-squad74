@@ -45,7 +45,7 @@ public class AtribuirAgenteUseCaseTests
             Usuario = FakeCurrentUser.ContextoPadrao with { Papel = papel, UsuarioIdInterno = actorId }
         };
 
-        var useCase = new AtribuirAgenteUseCase(currentUser, chamados, usuarios, new FakeUnitOfWork());
+        var useCase = new AtribuirAgenteUseCase(currentUser, chamados, usuarios, new FakeDistribuicaoRepository(chamados));
         return (useCase, chamados);
     }
 

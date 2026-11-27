@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import TableGrid, { type TableGridColumn } from '../TableGrid';
 import Options from '../Options';
+import EspecialidadesDialog from './EspecialidadesDialog';
 import type { FuncionarioListaDto } from '../../api';
 import { PAPEIS, useApp, type UserForm } from './useApp';
 // Administração: cadastro de funcionários internos (POST /api/usuarios).
@@ -43,12 +44,14 @@ export default function UserAdmin() {
   } = useApp();
 
   const [search, setSearch] = useState('');
+  const [agente, setAgente] = useState<FuncionarioListaDto | null>(null);
   const filtered = useMemo(() => funcionarios.filter((f) =>
     `${f.nome} ${f.email}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [funcionarios, search]);
   const columns: TableGridColumn<FuncionarioListaDto>[] = [
     { id: 'nome', header: t('users.name'), sortValue: (f) => f.nome, render: (f) => f.nome },
     { id: 'email', header: t('users.email'), sortValue: (f) => f.email, render: (f) => f.email },
     { id: 'papel', header: t('users.role'), sortValue: (f) => t(`users.roles.${f.papel}`), render: (f) => t(`users.roles.${f.papel}`) },
+    { id: 'especialidades', header: t('specialties.column'), render: (f) => f.papel === 'Agente' ? <Button onClick={() => setAgente(f)}>{t('specialties.edit')}</Button> : null },
     { id: 'situacao', header: t('users.credentialStatus'), sortValue: (f) => t(`users.credentialStates.${f.situacao}`), render: (f) => t(`users.credentialStates.${f.situacao}`) },
   ];
 
@@ -60,6 +63,7 @@ export default function UserAdmin() {
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>{t('users.subtitle')}</Typography>
       </Box>
 
+      {agente && <EspecialidadesDialog key={agente.id} agente={agente} close={() => setAgente(null)} />}
       <Stack spacing={2.5}>
         <Paper variant="outlined" component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ p: 2.5, maxWidth: 520 }}>
           <Typography variant="h2" sx={{ mb: 2 }}>{t('users.newUser')}</Typography>

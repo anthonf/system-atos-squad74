@@ -251,7 +251,7 @@ public class ChamadoAutorizacaoTests
         var consultaB = new ConsultarChamadoUseCase(
             repositorio, Contexto(PapelUsuario.Agente, AgenteB));
         var atribuir = new AtribuirAgenteUseCase(
-            Contexto(PapelUsuario.Supervisor, Gestor), repositorio, usuarios, new FakeUnitOfWork());
+            Contexto(PapelUsuario.Supervisor, Gestor), repositorio, usuarios, new FakeDistribuicaoRepository(repositorio));
 
         await consultaA.Handle("SA-1");
         await Assert.ThrowsAsync<NotFoundException>(() => consultaB.Handle("SA-1"));
