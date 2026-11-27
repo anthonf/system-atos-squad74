@@ -1,0 +1,180 @@
+diff --git a/.gitignore b/.gitignore
+index 9eec7c2..0580998 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -17,3 +17,14 @@
+ /storage/
+ 
+ .vs/
++
++# Arquivos temporários e artefatos locais (nunca versionar).
++/src/tmp/
++*.tmp
++*.bak
++*.orig
++*.rej
++*.swp
++*.swo
++.DS_Store
++Thumbs.db
+diff --git a/README.md b/README.md
+index a824475..6295a53 100644
+--- a/README.md
++++ b/README.md
+@@ -22,8 +22,8 @@ O MVP delimitado pela RN18 cobre RF01–RF10. E-mail inbound, WhatsApp, triagem
+ 
+ A interface segue o **Design System da Atos Capital**:
+ 
+-- material de referência em [`Atos_Capital/Design-System-Atos-Bank.pdf`](Atos_Capital/Design-System-Atos-Bank.pdf);
+-- logotipos oficiais em [`LOGOTIPO/`](LOGOTIPO), com versões horizontal, vertical e monocromáticas;
++- material de referência em [`assets/design-system/Design-System-Atos-Bank.pdf`](assets/design-system/Design-System-Atos-Bank.pdf);
++- logotipos oficiais em [`assets/brand/`](assets/brand), com versões horizontal, vertical e monocromáticas;
+ - aplicação em `src/frontend/public/atos-capital-logo.png` e na versão branca para fundos escuros;
+ - tema **Material UI v5** com tokens próprios em [`src/frontend/src/tokens.ts`](src/frontend/src/tokens.ts) e [`src/frontend/src/theme.ts`](src/frontend/src/theme.ts);
+ - cor de marca `#bf152c` no tema claro e `#e12847` no escuro, menu em gradiente vinho, tipografia **Poppins** e raio padrão de 8 px;
+diff --git a/LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL AZUL MARINHO.png b/assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL AZUL MARINHO.png
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL AZUL MARINHO.png
+rename to assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL AZUL MARINHO.png
+diff --git "a/LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL BORD\303\224.png" "b/assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL BORD\303\224.png"
+similarity index 100%
+rename from "LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL BORD\303\224.png"
+rename to "assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL BORD\303\224.png"
+diff --git a/LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL BRANCO.png b/assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL BRANCO.png
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL BRANCO.png
+rename to assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL BRANCO.png
+diff --git a/LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL CINZA CLARO.png b/assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL CINZA CLARO.png
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL CINZA CLARO.png
+rename to assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL CINZA CLARO.png
+diff --git a/LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL PRETO.png b/assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL PRETO.png
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/PNG/ATOS CAPITAL PRETO.png
+rename to assets/brand/01 - HORIZONTAL/PNG/ATOS CAPITAL PRETO.png
+diff --git a/LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL AZUL MARINHO.svg b/assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL AZUL MARINHO.svg
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL AZUL MARINHO.svg
+rename to assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL AZUL MARINHO.svg
+diff --git "a/LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL BORD\303\224.svg" "b/assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+similarity index 100%
+rename from "LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+rename to "assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+diff --git a/LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL BRANCO.svg b/assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL BRANCO.svg
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL BRANCO.svg
+rename to assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL BRANCO.svg
+diff --git a/LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL CINZA CLARO.svg b/assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+rename to assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+diff --git a/LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL PRETO.svg b/assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL PRETO.svg
+similarity index 100%
+rename from LOGOTIPO/01 - HORIZONTAL/SVG/ATOS CAPITAL PRETO.svg
+rename to assets/brand/01 - HORIZONTAL/SVG/ATOS CAPITAL PRETO.svg
+diff --git a/LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL BRANCO.png b/assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL BRANCO.png
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL BRANCO.png
+rename to assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL BRANCO.png
+diff --git a/LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL CINZA CLARO.png b/assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL CINZA CLARO.png
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL CINZA CLARO.png
+rename to assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL CINZA CLARO.png
+diff --git a/LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO AZUL.png b/assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO AZUL.png
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO AZUL.png
+rename to assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO AZUL.png
+diff --git "a/LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO BORD\303\224.png" "b/assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO BORD\303\224.png"
+similarity index 100%
+rename from "LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO BORD\303\224.png"
+rename to "assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO BORD\303\224.png"
+diff --git a/LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO.png b/assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO.png
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/PNG/ATOS CAPITAL PRETO.png
+rename to assets/brand/02 - VERTICAL/PNG/ATOS CAPITAL PRETO.png
+diff --git a/LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL AZUL.svg b/assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL AZUL.svg
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL AZUL.svg
+rename to assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL AZUL.svg
+diff --git "a/LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL BORD\303\224.svg" "b/assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+similarity index 100%
+rename from "LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+rename to "assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL BORD\303\224.svg"
+diff --git a/LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL BRANCO.svg b/assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL BRANCO.svg
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL BRANCO.svg
+rename to assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL BRANCO.svg
+diff --git a/LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL CINZA CLARO.svg b/assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+rename to assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL CINZA CLARO.svg
+diff --git a/LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL PRETO.svg b/assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL PRETO.svg
+similarity index 100%
+rename from LOGOTIPO/02 - VERTICAL/SVG/ATOS CAPITAL PRETO.svg
+rename to assets/brand/02 - VERTICAL/SVG/ATOS CAPITAL PRETO.svg
+diff --git a/Atos_Capital/Design-System-Atos-Bank.pdf b/assets/design-system/Design-System-Atos-Bank.pdf
+similarity index 100%
+rename from Atos_Capital/Design-System-Atos-Bank.pdf
+rename to assets/design-system/Design-System-Atos-Bank.pdf
+diff --git a/docs/README.md b/docs/README.md
+index a8a6a60..194bdcc 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -18,6 +18,16 @@
+ 
+ > Os documentos acadêmicos preservam a concepção e os artefatos da disciplina. A implementação evoluiu depois deles; para o estado atual, consulte as seções técnicas abaixo.
+ 
++### Materiais institucionais e de referência
++
++| Material | Local |
++|---|---|
++| Especificação do desafio (Termo de Referência) | [`Especificacao do desafio/Termo_Referencia_Residencia_Software.v3.docx`](../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx) |
++| Design System da Atos Capital | [`assets/design-system/Design-System-Atos-Bank.pdf`](../assets/design-system/Design-System-Atos-Bank.pdf) |
++| Logotipos oficiais (horizontal/vertical, monocromáticos) | [`assets/brand/`](../assets/brand) |
++
++> O Termo de Referência permanece no diretório original porque é exigido pelo caminho de integridade dos artefatos de QA (`tests/qa-v3-rf01-rf10-20261103/run_qa.py`).
++
+ ## Documentação técnica
+ 
+ | Categoria | Conteúdo |
+diff --git a/docs/qa/README.md b/docs/qa/README.md
+index 9db507d..571ee8c 100644
+--- a/docs/qa/README.md
++++ b/docs/qa/README.md
+@@ -22,7 +22,7 @@
+ | [Não conformidades RF01/RF10](../../tests/qa-v3-rf01-rf10-20261103/NAO_CONFORMIDADES.md) | 03/11/2026 | detalhamento das falhas |
+ | [Matriz de testes](../../tests/qa-v3-rf01-rf10-20261103/MATRIZ_TESTES.md) | 03/11/2026 | rastreabilidade cenário × requisito |
+ | [Contrato HTTP](../../tests/qa-v3-rf01-rf10-20261103/CONTRATO_HTTP.md) | 03/11/2026 | payloads e respostas exercitados |
+-| [Título obrigatório — issue #74](../../qa-titulo-obrigatorio-74/RELATORIO.md) | 03/11/2026 | reprovado na época: API aceitava chamado sem título |
++| [Título obrigatório — issue #74](../../tests/qa-titulo-obrigatorio-74/RELATORIO.md) | 03/11/2026 | reprovado na época: API aceitava chamado sem título |
+ | [SLA e webhooks — resumo](../../src/backend/tests/SupportAtos.Qa.Tests/RELATORIO-RESUMIDO-SLA-RF06.md) | 12/11/2026 | 10 testes de integração aprovados |
+ | [Rastreabilidade contratual do SLA](../../src/backend/tests/SupportAtos.Qa.Tests/RELATORIO-RASTREABILIDADE-SLA.md) | 12/11/2026 | 2 aprovados, 3 falhas de preservação de histórico |
+ 
+diff --git a/src/tmp/pdfs/matriz-requisitos-1.png b/src/tmp/pdfs/matriz-requisitos-1.png
+deleted file mode 100644
+index aa2f40f..0000000
+Binary files a/src/tmp/pdfs/matriz-requisitos-1.png and /dev/null differ
+diff --git a/src/tmp/pdfs/matriz-requisitos-2.png b/src/tmp/pdfs/matriz-requisitos-2.png
+deleted file mode 100644
+index 34a3eb1..0000000
+Binary files a/src/tmp/pdfs/matriz-requisitos-2.png and /dev/null differ
+diff --git a/qa-titulo-obrigatorio-74/RELATORIO.md b/tests/qa-titulo-obrigatorio-74/RELATORIO.md
+similarity index 100%
+rename from qa-titulo-obrigatorio-74/RELATORIO.md
+rename to tests/qa-titulo-obrigatorio-74/RELATORIO.md
+diff --git a/qa-titulo-obrigatorio-74/evidencia-banco.txt b/tests/qa-titulo-obrigatorio-74/evidencia-banco.txt
+similarity index 100%
+rename from qa-titulo-obrigatorio-74/evidencia-banco.txt
+rename to tests/qa-titulo-obrigatorio-74/evidencia-banco.txt
+diff --git a/qa-titulo-obrigatorio-74/resultado-testes-aplicacao.txt b/tests/qa-titulo-obrigatorio-74/resultado-testes-aplicacao.txt
+similarity index 100%
+rename from qa-titulo-obrigatorio-74/resultado-testes-aplicacao.txt
+rename to tests/qa-titulo-obrigatorio-74/resultado-testes-aplicacao.txt
+diff --git a/qa-titulo-obrigatorio-74/resultado-testes-integracao-titulo.txt b/tests/qa-titulo-obrigatorio-74/resultado-testes-integracao-titulo.txt
+similarity index 100%
+rename from qa-titulo-obrigatorio-74/resultado-testes-integracao-titulo.txt
+rename to tests/qa-titulo-obrigatorio-74/resultado-testes-integracao-titulo.txt
+diff --git a/qa-titulo-obrigatorio-74/resultado-testes-titulo.txt b/tests/qa-titulo-obrigatorio-74/resultado-testes-titulo.txt
+similarity index 100%
+rename from qa-titulo-obrigatorio-74/resultado-testes-titulo.txt
+rename to tests/qa-titulo-obrigatorio-74/resultado-testes-titulo.txt

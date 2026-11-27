@@ -22,8 +22,8 @@ O MVP delimitado pela RN18 cobre RF01–RF10. E-mail inbound, WhatsApp, triagem 
 
 A interface segue o **Design System da Atos Capital**:
 
-- material de referência em [`Atos_Capital/Design-System-Atos-Bank.pdf`](Atos_Capital/Design-System-Atos-Bank.pdf);
-- logotipos oficiais em [`LOGOTIPO/`](LOGOTIPO), com versões horizontal, vertical e monocromáticas;
+- material de referência em [`assets/design-system/Design-System-Atos-Bank.pdf`](assets/design-system/Design-System-Atos-Bank.pdf);
+- logotipos oficiais em [`assets/brand/`](assets/brand), com versões horizontal, vertical e monocromáticas;
 - aplicação em `src/frontend/public/atos-capital-logo.png` e na versão branca para fundos escuros;
 - tema **Material UI v5** com tokens próprios em [`src/frontend/src/tokens.ts`](src/frontend/src/tokens.ts) e [`src/frontend/src/theme.ts`](src/frontend/src/theme.ts);
 - cor de marca `#bf152c` no tema claro e `#e12847` no escuro, menu em gradiente vinho, tipografia **Poppins** e raio padrão de 8 px;

@@ -22,7 +22,7 @@
 | [Não conformidades RF01/RF10](../../tests/qa-v3-rf01-rf10-20261103/NAO_CONFORMIDADES.md) | 03/11/2026 | detalhamento das falhas |
 | [Matriz de testes](../../tests/qa-v3-rf01-rf10-20261103/MATRIZ_TESTES.md) | 03/11/2026 | rastreabilidade cenário × requisito |
 | [Contrato HTTP](../../tests/qa-v3-rf01-rf10-20261103/CONTRATO_HTTP.md) | 03/11/2026 | payloads e respostas exercitados |
-| [Título obrigatório — issue #74](../../qa-titulo-obrigatorio-74/RELATORIO.md) | 03/11/2026 | reprovado na época: API aceitava chamado sem título |
+| [Título obrigatório — issue #74](../../tests/qa-titulo-obrigatorio-74/RELATORIO.md) | 03/11/2026 | reprovado na época: API aceitava chamado sem título |
 | [SLA e webhooks — resumo](../../src/backend/tests/SupportAtos.Qa.Tests/RELATORIO-RESUMIDO-SLA-RF06.md) | 12/11/2026 | 10 testes de integração aprovados |
 | [Rastreabilidade contratual do SLA](../../src/backend/tests/SupportAtos.Qa.Tests/RELATORIO-RASTREABILIDADE-SLA.md) | 12/11/2026 | 2 aprovados, 3 falhas de preservação de histórico |
 

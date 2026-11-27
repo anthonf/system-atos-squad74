@@ -18,6 +18,16 @@
 
 > Os documentos acadêmicos preservam a concepção e os artefatos da disciplina. A implementação evoluiu depois deles; para o estado atual, consulte as seções técnicas abaixo.
 
+### Materiais institucionais e de referência
+
+| Material | Local |
+|---|---|
+| Especificação do desafio (Termo de Referência) | [`Especificacao do desafio/Termo_Referencia_Residencia_Software.v3.docx`](../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx) |
+| Design System da Atos Capital | [`assets/design-system/Design-System-Atos-Bank.pdf`](../assets/design-system/Design-System-Atos-Bank.pdf) |
+| Logotipos oficiais (horizontal/vertical, monocromáticos) | [`assets/brand/`](../assets/brand) |
+
+> O Termo de Referência permanece no diretório original porque é exigido pelo caminho de integridade dos artefatos de QA (`tests/qa-v3-rf01-rf10-20261103/run_qa.py`).
+
 ## Documentação técnica
 
 | Categoria | Conteúdo |

@@ -17,3 +17,14 @@
 /storage/
 
 .vs/
+
+# Arquivos temporários e artefatos locais (nunca versionar).
+/src/tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
