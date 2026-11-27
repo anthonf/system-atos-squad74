@@ -40,7 +40,7 @@ async function cli(args) {
   });
 }
 try {
-  const flow = JSON.parse(await readFile('/work/supportatos-sla-email.workflow.json', 'utf8'));
+  const flow = JSON.parse(await readFile('/work/workflows/sla/supportatos-sla-email.workflow.json', 'utf8'));
   assert.equal(flow.active, false); flow.id = 'rf09ManualHml01';
   for (const node of flow.nodes) {
     if (node.type.endsWith('.httpRequest')) node.credentials = { httpHeaderAuth: { id: 'rf09HmlAuth', name: 'HML descartavel' } };

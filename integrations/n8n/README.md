@@ -12,26 +12,38 @@ As regras de negócio ficam no backend C#. O n8n apenas orquestra chamadas auten
 | Distribuição automática (RF03) | consome webhook e recupera periodicamente chamados sem agente | [distribuicao/README.md](distribuicao/README.md) |
 | Inatividade do cliente | executa o fechamento de chamados elegíveis | [inatividade/README.md](inatividade/README.md) |
 
-O workflow de SLA fica em `supportatos-sla-email.workflow.json`, gerado por `build-workflow.mjs`. Ele é importável, fica **desativado** e usa apenas nós nativos: Schedule/Manual Trigger, Edit Fields, Code, If, HTTP Request e Send Email (SMTP). Não há dependências npm, community nodes, cálculo de SLA ou acesso direto ao PostgreSQL.
+O workflow de SLA fica em `workflows/sla/supportatos-sla-email.workflow.json`, gerado por `scripts/setup/build-sla-workflow.mjs`. Ele é importável, fica **desativado** e usa apenas nós nativos: Schedule/Manual Trigger, Edit Fields, Code, If, HTTP Request e Send Email (SMTP). Não há dependências npm, community nodes, cálculo de SLA ou acesso direto ao PostgreSQL.
 
 ## Estrutura
 
 ```text
 integrations/n8n/
-├─ supportatos-sla-email.workflow.json  # workflow importável
-├─ build-workflow.mjs                   # fonte e validação do JSON
-├─ compose.local.yaml                   # n8n + Mailpit
-├─ prepare-local.ps1 / import-local.ps1 # preparação e importação
-├─ LOCAL.md                             # infraestrutura local
-├─ IMPORTACAO-LOCAL.md                  # importação e credenciais
-├─ SMTP-LOCAL.md                        # SMTP de captura
-├─ FLUXO-OFICIAL.md                     # integração com setup/start
-├─ auth/                                # autenticação local e evidências
-├─ distribuicao/                        # workflow RF03
-├─ inatividade/                         # workflow de inatividade
-├─ homologacao/                         # resultados de homologação
-└─ tests/                               # testes estáticos e smoke no motor real
+├─ README.md
+├─ workflows/
+│  ├─ sla/                              # JSON de alertas e envio SMTP
+│  ├─ distribuicao/                     # JSON de atribuição automática
+│  └─ inatividade/                      # JSON de fechamento por inatividade
+├─ scripts/
+│  ├─ auth/                             # configuração da credencial n8n
+│  ├─ setup/                            # geradores determinísticos dos três JSONs
+│  └─ importacao/                       # importadores idempotentes por responsabilidade
+├─ tests/                               # testes estáticos e smoke do motor (separados)
+├─ homologacao/                         # infraestrutura de ensaio e resultados históricos
+├─ auth/                                # ponto de entrada, runner e Compose preservados
+├─ distribuicao/                        # pontos de entrada e guia RF03 preservados
+├─ inatividade/                         # pontos de entrada, runner e guia preservados
+├─ compose.local.yaml                   # configuração operacional mantida
+├─ Development.N8n.ps1                  # integração usada por setup.ps1/start.ps1
+├─ prepare-local.ps1 / import-local.ps1  # pontos de entrada estáveis
+├─ local-state.mjs / verify-local.mjs    # diagnóstico e verificação local
+├─ mailpit-web.mjs                      # ponte montada pelo Compose
+└─ LOCAL.md / SMTP-LOCAL.md / FLUXO-OFICIAL.md / IMPORTACAO-LOCAL.md
 ```
+
+O [mapa de realocação](ORGANIZACAO.md) lista os arquivos movidos e as exceções operacionais. Configurações privadas em `local/` e `.env.local` continuam nos caminhos originais, fora do versionamento.
+
+A documentação vigente começa neste README e no [fluxo oficial de setup/start](FLUXO-OFICIAL.md). [LOCAL.md](LOCAL.md) detalha infraestrutura; [SMTP-LOCAL.md](SMTP-LOCAL.md), SMTP. A [importação inicial](IMPORTACAO-LOCAL.md), os resultados em `homologacao/RESULTADOS*.md` e os relatos de validação nos guias são registros da época: não comprovam o estado atual de uma instância.
+
 
 ## Contrato utilizado
 
@@ -74,21 +86,7 @@ docker compose -f integrations/n8n/compose.local.yaml up -d
 
 Interface: `http://localhost:5678`. Mailpit: `http://localhost:8025`.
 
-Preparação e importação:
-
-```powershell
-.\integrations\n8n\prepare-local.ps1
-.\integrations\n8n\import-local.ps1
-```
-
-O fluxo oficial integra esses passos ao `setup.ps1`:
-
-```powershell
-.\setup.ps1 -N8nOnly
-.\start.ps1 -Service N8n
-```
-
-Detalhes: [LOCAL.md](LOCAL.md), [IMPORTACAO-LOCAL.md](IMPORTACAO-LOCAL.md), [SMTP-LOCAL.md](SMTP-LOCAL.md) e [FLUXO-OFICIAL.md](FLUXO-OFICIAL.md).
+Preparação, importação automática, autorização de automações ativas e recuperação estão centralizadas em [FLUXO-OFICIAL.md](FLUXO-OFICIAL.md). Os pontos de entrada `setup.ps1 -N8nOnly` e `start.ps1 -Service N8n` permanecem compatíveis. O preparo manual de SMTP está em [SMTP-LOCAL.md](SMTP-LOCAL.md); não executar procedimentos históricos como rotina atual.
 
 ## Concorrência e recuperação
 
@@ -114,12 +112,14 @@ Reiniciar uma execução inteira no nó de envio pode duplicar e-mail. Não usar
 
 ```powershell
 # Sincronismo JSON/fonte, grafo, contrato e limites
-node integrations/n8n/build-workflow.mjs --check
-node --test integrations/n8n/tests/workflow.test.mjs
+node integrations/n8n/scripts/setup/build-sla-workflow.mjs --check
+node --test integrations/n8n/tests/workflow.test.mjs integrations/n8n/tests/distribuicao-workflow.test.mjs integrations/n8n/tests/inatividade-workflow.test.mjs
 
 # Regenerar o JSON após mudança de fonte
-node integrations/n8n/build-workflow.mjs
+node integrations/n8n/scripts/setup/build-sla-workflow.mjs
 ```
+
+Os comandos abaixo exigem execução autorizada no motor real e iniciam serviços simulados; não fazem parte da validação estática. Outros ensaios estão descritos no [índice de testes](tests/README.md).
 
 Execução no motor real, sem rede externa:
 

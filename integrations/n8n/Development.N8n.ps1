@@ -323,7 +323,7 @@ function Set-N8nAutomationCredential {
     $container=Get-N8nContainer
     $scriptPath='/tmp/supportatos-credential-'+[guid]::NewGuid().ToString('N')+'.mjs'
     try {
-        Invoke-Checked -Command docker -Arguments @('cp',(Join-Path $script:RepoRoot 'integrations/n8n/auth/n8n-credential.mjs'),"$($container.Id):$scriptPath") -Failure 'Falha ao copiar configurador de credencial.' | Out-Host
+        Invoke-Checked -Command docker -Arguments @('cp',(Join-Path $script:RepoRoot 'integrations/n8n/scripts/auth/n8n-credential.mjs'),"$($container.Id):$scriptPath") -Failure 'Falha ao copiar configurador de credencial.' | Out-Host
         Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | & docker exec -i --user node $container.Id node $scriptPath configure | Out-Host
         if($LASTEXITCODE -ne 0) {throw 'Credencial existente diverge da chave local; nenhum segredo foi exibido.'}
     } finally {& docker exec --user root $container.Id rm -f $scriptPath}

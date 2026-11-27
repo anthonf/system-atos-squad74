@@ -100,7 +100,7 @@ const smtp = smtpServer(socket => {
 await new Promise(resolve => api.listen(0, '127.0.0.1', resolve));
 await new Promise(resolve => smtp.listen(0, '127.0.0.1', resolve));
 try {
-  const workflow = JSON.parse(await readFile(new URL('../supportatos-sla-email.workflow.json', import.meta.url), 'utf8'));
+  const workflow = JSON.parse(await readFile(new URL('../workflows/sla/supportatos-sla-email.workflow.json', import.meta.url), 'utf8'));
   workflow.id = 'rf09SmokeFlow001';
   for (const node of workflow.nodes) {
     if (node.type.endsWith('.httpRequest')) node.credentials = { httpHeaderAuth: { id: 'rf09SmokeAuth001', name: 'RF09 teste efemero' } };

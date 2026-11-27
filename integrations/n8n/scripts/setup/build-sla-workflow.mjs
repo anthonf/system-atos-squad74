@@ -157,10 +157,10 @@ export function buildWorkflow() {
       saveExecutionProgress: false, saveManualExecutions: false, saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none' } };
 }
 
-const target = new URL('./supportatos-sla-email.workflow.json', import.meta.url);
+const target = new URL('../../workflows/sla/supportatos-sla-email.workflow.json', import.meta.url);
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const json = JSON.stringify(buildWorkflow(), null, 2) + '\n';
   if (process.argv.includes('--check')) {
-    if ((await readFile(target, 'utf8')).replace(/\r\n/g, '\n') !== json) throw new Error('Workflow divergente: execute node integrations/n8n/build-workflow.mjs');
+    if ((await readFile(target, 'utf8')).replace(/\r\n/g, '\n') !== json) throw new Error('Workflow divergente: execute node integrations/n8n/scripts/setup/build-sla-workflow.mjs');
   } else await writeFile(target, json);
 }

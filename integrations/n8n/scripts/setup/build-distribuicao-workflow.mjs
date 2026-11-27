@@ -40,7 +40,7 @@ return [{json:{...c,depoisId:b.proximoId,continuar:b.avaliados>0},pairedItem:0}]
   link('Configurar','Preparar');link('Preparar','Contexto');link('Contexto','Executar distribuicao');link('Executar distribuicao','Validar resposta');link('Validar resposta','Mais pendentes?');link('Mais pendentes?','Contexto');
   return {name:'SupportAtos - Distribuicao automatica RF03',active:false,nodes,connections,pinData:{},settings:{executionOrder:'v1',timezone:'America/Sao_Paulo',executionTimeout:300,saveExecutionProgress:false,saveManualExecutions:false,saveDataSuccessExecution:'none',saveDataErrorExecution:'none'}};
 }
-const target=new URL('./supportatos-distribuicao.workflow.json',import.meta.url);
+const target=new URL('../../workflows/distribuicao/supportatos-distribuicao.workflow.json',import.meta.url);
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const json=JSON.stringify(buildWorkflow(),null,2)+'\n';
   if(process.argv.includes('--check')) {if((await readFile(target,'utf8')).replace(/\r\n/g,'\n')!==json) throw new Error('RF03 JSON divergente');}

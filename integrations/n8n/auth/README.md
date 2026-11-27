@@ -73,7 +73,7 @@ dotnet integrations/n8n/auth/runner/bin/Debug/net10.0/AuthRunner.dll $authPrivat
 Com o n8n da etapa 1 saudavel e a API sintetica pronta:
 
 ```powershell
-docker cp integrations/n8n/auth/n8n-credential.mjs supportatos-n8n-n8n-1:/tmp/supportatos-auth.mjs
+docker cp integrations/n8n/scripts/auth/n8n-credential.mjs supportatos-n8n-n8n-1:/tmp/supportatos-auth.mjs
 Get-Content integrations/n8n/local/auth/settings.json -Raw |
   docker exec -i supportatos-n8n-n8n-1 node /tmp/supportatos-auth.mjs configure
 

@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {buildWorkflow} from './build-workflow.mjs';
+import {buildWorkflow} from '../scripts/setup/build-distribuicao-workflow.mjs';
 const w=buildWorkflow();
 const code=name=>w.nodes.find(n=>n.name===name).parameters.jsCode;
 const run=(name,input,context)=>vm.runInNewContext('(function(){'+code(name)+'})()',{$input:{first:()=>({json:input})},$:()=>({item:{json:context}})});
 test('JSON sincronizado, webhook autenticado e recuperação periódica',()=>{
-  assert.deepEqual(JSON.parse(readFileSync(new URL('./supportatos-distribuicao.workflow.json',import.meta.url))),w);
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../workflows/distribuicao/supportatos-distribuicao.workflow.json',import.meta.url))),w);
   assert.equal(w.active,false);
   assert.equal(w.nodes.find(n=>n.type.endsWith('.webhook')).parameters.authentication,'headerAuth');
   assert.equal(w.nodes.find(n=>n.type.endsWith('.scheduleTrigger')).parameters.rule.interval[0].minutesInterval,1);

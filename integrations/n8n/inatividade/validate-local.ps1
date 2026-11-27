@@ -4,9 +4,9 @@ param()
 $ErrorActionPreference='Stop'
 Push-Location (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 try {
-    & node integrations/n8n/inatividade/build-workflow.mjs --check
+    & node integrations/n8n/scripts/setup/build-inatividade-workflow.mjs --check
     if($LASTEXITCODE -ne 0) {throw 'JSON de inatividade divergente.'}
-    & node --test integrations/n8n/inatividade/workflow.test.mjs
+    & node --test integrations/n8n/tests/inatividade-workflow.test.mjs
     if($LASTEXITCODE -ne 0) {throw 'Testes de estrutura/Code falharam.'}
     & dotnet build integrations/n8n/inatividade/runner/InatividadeRunner.csproj --verbosity quiet
     if($LASTEXITCODE -ne 0) {throw 'Build do runner falhou.'}

@@ -59,7 +59,7 @@ services:
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ../supportatos-sla-email.workflow.json:/workflows/supportatos-sla-email.workflow.json:ro
+      - ../workflows/sla/supportatos-sla-email.workflow.json:/workflows/supportatos-sla-email.workflow.json:ro
     networks: [capture]
     depends_on: [mailpit]
 networks:

@@ -107,7 +107,7 @@ Não versionar User Secrets, exportações de credenciais ou dados de execução
 ```powershell
 dotnet build src/backend/SupportAtos.slnx --nologo
 dotnet test src/backend/tests/SupportAtos.Application.Tests/SupportAtos.Application.Tests.csproj --filter 'FullyQualifiedName~DistribuicaoRf03Tests|FullyQualifiedName~AtribuirAgenteUseCaseTests'
-node --test integrations/n8n/distribuicao/workflow.test.mjs
+node --test integrations/n8n/tests/distribuicao-workflow.test.mjs
 ```
 
 Os testes de aplicação cobrem menor carga, desempate, ativação, categoria, ausência

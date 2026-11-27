@@ -70,7 +70,7 @@ public static class InatividadeRunner
             try
             {
                 await Docker(["cp", Path.Combine(repo, "integrations/n8n/inatividade/engine-test.mjs"), "supportatos-n8n-n8n-1:" + script]);
-                await Docker(["cp", Path.Combine(repo, "integrations/n8n/inatividade/supportatos-inatividade-cliente.workflow.json"), "supportatos-n8n-n8n-1:" + workflow]);
+                await Docker(["cp", Path.Combine(repo, "integrations/n8n/workflows/inatividade/supportatos-inatividade-cliente.workflow.json"), "supportatos-n8n-n8n-1:" + workflow]);
                 await Docker(["exec", "-i", "--user", "node", "supportatos-n8n-n8n-1", "node", script, workflow], JsonSerializer.Serialize(new { portal }));
             }
             finally { await Docker(["exec", "--user", "root", "supportatos-n8n-n8n-1", "rm", "-f", script, workflow]); }

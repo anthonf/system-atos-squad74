@@ -1,5 +1,8 @@
 # Etapa 3 — importacao local do workflow SLA
 
+> **Registro histórico da importação inicial.** Para o procedimento vigente, consulte [FLUXO-OFICIAL.md](FLUXO-OFICIAL.md) e o [README](README.md). Os caminhos da época abaixo foram realocados conforme [ORGANIZACAO.md](ORGANIZACAO.md); o importador atual é `scripts/importacao/import-sla.mjs` e o JSON está em `workflows/sla/`. O estado de publicação descrito registra a execução da época, não a instância atual.
+
+
 Esta pagina registra a etapa 3. A configuracao SMTP posterior e os comandos atuais
 com `-Mailpit` estao em [SMTP-LOCAL.md](SMTP-LOCAL.md); o workflow continua desativado.
 
