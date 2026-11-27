@@ -7,7 +7,7 @@ import { Box, Chip, LinearProgress, Paper, Stack, Typography } from '@mui/materi
 import { useTheme } from '@mui/material/styles';
 import { WarningAmberRounded } from '@mui/icons-material';
 import { STATUS, PRIORITY } from '../data';
-import { MONO } from '../tokens';
+import { MONO } from '../theme';
 import type { PriorityKey, StatusKey, Ticket, ToneKey } from '../types';
 
 /** Texto só para leitores de tela (equivalente ao .sr-only). */
@@ -16,12 +16,16 @@ export const visuallyHidden = {
   padding: 0, position: 'absolute', whiteSpace: 'nowrap', width: '1px',
 } as const;
 
-export function BrandMark({ onDark, width = 150 }: { onDark?: boolean; width?: number }) {
+const DS_LOGO = 'https://app.atosbank.com.br/brands/atos/logo.svg';
+
+export function BrandMark({ onDark, width = 150 }: { onDark?: boolean; width?: number | string }) {
   const { t } = useTranslation();
   return (
     <Box
       component="img"
-      src={onDark ? '/atos-capital-logo-white.png' : '/atos-capital-logo.png'}
+      // Logo do DS (versão clara); sobre fundo escuro/menu usa a versão branca local. Se o endereço do DS falhar, cai para o arquivo local.
+      src={onDark ? '/atos-capital-logo-white.png' : DS_LOGO}
+      onError={(e: React.SyntheticEvent<HTMLImageElement>) => { if (!e.currentTarget.src.endsWith('/atos-capital-logo.png')) e.currentTarget.src = '/atos-capital-logo.png'; }}
       alt={t('brand.alt')}
       sx={{ width, height: 'auto', display: 'block' }}
     />

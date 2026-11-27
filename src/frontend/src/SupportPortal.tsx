@@ -15,7 +15,8 @@ import { clearToken } from './api';
 import type { Lang } from './i18n';
 import LoginScreen from './components/Login';
 import { Sidebar, TopBar } from './components/Layout';
-import TicketList, { NewTicketModal } from './components/TicketList';
+import TicketList from './components/TicketList';
+import NewTicketModal from './components/NewTicketModal';
 import TicketDetail from './components/TicketDetail';
 import Reports from './components/Reports';
 import UserAdmin from './components/UserAdmin';
@@ -61,20 +62,13 @@ function RoleRoute({ allow, role, children }: { allow: Role[]; role: Role; child
 export default function SupportPortal() {
   const { t: tr, i18n: i18nInstance } = useTranslation();
   const lang: Lang = (LANGS as readonly string[]).includes(i18nInstance.language) ? (i18nInstance.language as Lang) : 'pt';
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [themeMode, changeTheme] = useState<ThemeMode>(() => {
-    try { return localStorage.getItem('atos.theme') === 'dark' ? 'dark' : 'light'; }
-    catch { return 'light'; }
-  });
-  const setThemeMode = (mode: ThemeMode) => {
-    changeTheme(mode);
-    try { localStorage.setItem('atos.theme', mode); } catch { /* Storage may be disabled. */ }
-  };
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const theme = useMemo(() => buildTheme(themeMode), [themeMode]);
 
   const [session, setSession] = useState<Session | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>(seed);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [loadingView, setLoadingView] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>(seedNotifications);
@@ -96,6 +90,7 @@ export default function SupportPortal() {
   };
   const logout = () => { clearToken(); setSession(null); setShowNewTicket(false); navigate('/', { replace: true }); };
 
+  const role = session?.role;
   const mainRef = useRef<HTMLElement>(null);
   // Troca de rota: fecha o menu, mostra o carregamento e leva o foco para o conteúdo (leitores de tela e teclado).
   useEffect(() => {
@@ -110,48 +105,42 @@ export default function SupportPortal() {
   return (
     <ThemeProvider theme={theme}>
       <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={DAYJS_LOCALE[lang]} localeText={PICKER_TEXT[lang]}>
-        <CssBaseline />
-        {!session ? (
-          <Routes>
-            <Route path="/login" element={<LoginScreen onLogin={login} themeMode={themeMode} setThemeMode={setThemeMode} />} />
-            <Route path="*" element={<Navigate to="/login" replace state={{ from: location.pathname }} />} />
-          </Routes>
-        ) : (
-          <Box sx={{ display: 'flex', height: '100vh', '@supports (height: 100dvh)': { height: '100dvh' }, overflow: 'hidden', bgcolor: 'background.default' }}>
-            <Box component="a" href="#main-content"
-              sx={{ ...visuallyHidden, '&:focus': { position: 'fixed', top: 8, left: 8, zIndex: 2000, width: 'auto', height: 'auto', margin: 0, clip: 'auto', overflow: 'visible', p: '10px 16px', borderRadius: 1, bgcolor: 'background.paper', color: 'text.primary', fontWeight: 600, border: 2, borderColor: 'primary.main' } }}>
-              {tr('a11y.skipToContent')}
-            </Box>
-            <Sidebar
-              session={session} onLogout={logout}
-              themeMode={themeMode} setThemeMode={setThemeMode}
-              mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)}
-            />
-            <Box sx={{ flex: 1, minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-              <TopBar
-                session={session} themeMode={themeMode} notifications={notifications} unreadCount={unreadCount}
-                onOpenNav={() => setMobileNavOpen(true)} onMarkAllRead={markAllRead} onMarkOneRead={markOneRead}
-              />
-              <Box component="main" id="main-content" ref={mainRef} tabIndex={-1}
-                sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 2.5, md: 5 }, py: { xs: 2.5, md: 4 }, outline: 'none', overflowWrap: 'break-word' }}>
-                {loadingView ? (
-                  <ViewSkeleton />
-                ) : (
-                  <Routes>
-                    <Route path="/chamados" element={<TicketList tickets={tickets} role={session.role} user={session} onOpen={(id) => navigate(`/chamados/${id}`)} onNew={() => setShowNewTicket(true)} />} />
-                    <Route path="/chamados/:id" element={<TicketDetailRoute tickets={tickets} session={session} onUpdate={updateTicket} />} />
-                    <Route path="/relatorios" element={<Reports tickets={tickets} role={session.role} user={session} />} />
-                    <Route path="/usuarios" element={<RoleRoute allow={['admin']} role={session.role}><UserAdmin /></RoleRoute>} />
-                    <Route path="*" element={<Navigate to="/chamados" replace />} />
-                  </Routes>
-                )}
-              </Box>
-            </Box>
-            {showNewTicket && (session.role === 'cliente' || session.role === 'admin') && <NewTicketModal user={session} onClose={() => setShowNewTicket(false)} onCreate={createTicket} />}
+      <CssBaseline />
+      {!session ? (
+        <LoginScreen onLogin={login} themeMode={themeMode} setThemeMode={setThemeMode} />
+      ) : (
+        <Box sx={{ display: 'flex', height: '100vh', '@supports (height: 100dvh)': { height: '100dvh' }, overflow: 'hidden', bgcolor: 'background.default' }}>
+          <Box component="a" href="#main-content"
+            sx={{ ...visuallyHidden, '&:focus': { position: 'fixed', top: 8, left: 8, zIndex: 2000, width: 'auto', height: 'auto', margin: 0, clip: 'auto', overflow: 'visible', p: '10px 16px', borderRadius: 1, bgcolor: 'background.paper', color: 'text.primary', fontWeight: 600, border: 2, borderColor: 'primary.main' } }}>
+            {tr('a11y.skipToContent')}
           </Box>
-        )}
-        {/* Notificações: sonner (toast.success / toast.error / toast.warning). */}
-        <Toaster position="bottom-center" richColors closeButton theme={themeMode} toastOptions={{ style: { fontSize: 14 } }} />
+          <Sidebar session={session} mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
+          <Box sx={{ flex: 1, minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+            <TopBar
+              session={session} themeMode={themeMode} setThemeMode={setThemeMode} onLogout={logout}
+              notifications={notifications} unreadCount={unreadCount}
+              onOpenNav={() => setMobileNavOpen(true)} onMarkAllRead={markAllRead} onMarkOneRead={markOneRead}
+            />
+            <Box component="main" id="main-content" ref={mainRef} tabIndex={-1}
+              sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 2.5, md: 5 }, py: { xs: 2.5, md: 4 }, outline: 'none', overflowWrap: 'break-word' }}>
+              {loadingView ? (
+                <ViewSkeleton />
+              ) : (
+                <Routes>
+                  <Route path="/chamados" element={<TicketList tickets={tickets} role={session.role} user={session} onOpen={(id) => navigate(`/chamados/${id}`)} onNew={() => setShowNewTicket(true)} />} />
+                  <Route path="/chamados/:id" element={<TicketDetailRoute tickets={tickets} session={session} onUpdate={updateTicket} />} />
+                  <Route path="/relatorios" element={<Reports tickets={tickets} role={session.role} user={session} />} />
+                  <Route path="/usuarios" element={<RoleRoute allow={['admin']} role={session.role}><UserAdmin /></RoleRoute>} />
+                  <Route path="*" element={<Navigate to="/chamados" replace />} />
+                </Routes>
+              )}
+            </Box>
+          </Box>
+          {showNewTicket && <NewTicketModal user={session} onClose={() => setShowNewTicket(false)} onCreate={createTicket} />}
+        </Box>
+      )}
+      {/* Notificações: sonner (toast.success / toast.error / toast.warning). */}
+      <Toaster position="bottom-center" richColors closeButton theme={themeMode} toastOptions={{ style: { fontSize: 14 } }} />
       </LocalizationProvider>
     </ThemeProvider>
   );

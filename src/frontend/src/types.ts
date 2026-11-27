@@ -7,12 +7,22 @@ export type StatusKey = 'aberto' | 'em_andamento' | 'aguardando_cliente' | 'reso
 export type PriorityKey = 'alta' | 'media' | 'baixa';
 export type ToneKey = 'info' | 'warning' | 'error' | 'success' | 'purple' | 'muted';
 
+/** Arquivo anexado a uma mensagem (hoje só em memória: `url` é um object URL do navegador). */
+export interface Attachment {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+  url: string;
+}
+
 export interface Message {
   autor: string;
   tipo: 'cliente' | 'agente';
   /** Data/hora em ISO 8601 (exibida com formatDateTime). */
   data: string;
   texto: string;
+  anexos?: Attachment[];
 }
 
 export interface Note {

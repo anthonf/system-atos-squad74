@@ -2,7 +2,7 @@
 
 Front-end do MVP do termo de abertura: login, fila de atendimento com SLA, resposta
 a chamados, notas internas, notificações e relatórios. A **abertura de chamado já usa a API real**
-(`src/api.ts`); o restante das telas ainda usa dados mockados (`src/data.ts`).
+(`src/api.js`); o restante das telas ainda usa dados mockados (`src/data.js`).
 
 ## Como rodar
 
@@ -21,19 +21,66 @@ Em desenvolvimento (`npm run dev`) o login do portal pede um token de dev à API
 coloque em `VITE_API_TOKEN` no `.env.local` (copie de `.env.example`). Em produção o SSO deve gravar o token em
 `sessionStorage` na chave `atos_token`.
 
-## Padrão de interface: MUI + tokens
+## Design System Atos Bank (issue #25)
 
-O front segue o padrão da Atos Capital: **Material UI (MUI v5) com tokens do design system**.
-Antes ele usava Tailwind; foi migrado para alinhar ao padrão.
+Base igual ao DS: React 18 + TypeScript + Vite + MUI v5, ícones `@mui/icons-material`. `src/theme.ts` é a **fonte única dos tokens**
+(marca, superfícies, bordas, texto, estados, menu, tabela, scrollbar), em claro e escuro; toda cor da interface vem dele
+(`theme.atos`), por isso as telas funcionam nos dois temas.
 
-- `src/tokens.ts` reúne as paletas clara e escura, as fontes, a escala tipográfica e o raio padrão.
-- `src/theme.ts` aplica esses valores ao tema MUI com `createTheme`.
-- Tokens que não existem na paleta do MUI ficam em `theme.atos` (ex.: `atos.menuGradient`,
-  `atos.tableHeaderBg`, `atos.tones.info.bg`). Use `useTheme()` para lê-los.
-- Componentes usados: `Button`, `TextField`, `Dialog`, `Tabs`, `Table`/`TablePagination`,
-  `Chip`, `Drawer`, `AppBar`, `Popover`, `Stepper`, `Snackbar`, `Skeleton`, `Breadcrumbs`.
-- Ícones: `@mui/icons-material`. Gráficos: `recharts` (cores vindas do tema).
-- `src/index.css` contém o reset global.
+**Diferenças encontradas entre o DS e o que tínhamos (e o que foi feito)**
+
+| Item | Antes | DS Atos Bank | Situação |
+|---|---|---|---|
+| Cor da marca | vinho `#7a1f3f` / `#b03a63` | `#bf152c` / `#e85a72` (hover `#a01024` / `#f07686`) | alinhado (ver desvio AA no escuro) |
+| Degradê do menu | vinho escuro | `#7A2828→#893939` / `#2a0e0e→#3a1818` | alinhado |
+| Superfícies e bordas | tons rosados | canvas `#f9f9f9`/`#0a0a0a`, base `#fff`/`#1a1a1a`, bordas `#ececec`/`#e0e0e0`/`#bdbdbd` | alinhado |
+| Estados e badges | cores próprias | `state.*` + `statusBg.*` (success/warning/error/info/purple) | alinhado (texto do badge com variante AA) |
+| Tabela / scrollbar | cabeçalho e linhas próprios | header `#ECEFF1`/`#212121`, linha alternada, thumb `#e5e5e5`/`#3a3a3a` | alinhado |
+| Fonte | IBM Plex Sans/Mono | **Poppins** 400/500/600/700 (Google Fonts) | alinhado |
+| Escala de texto | h1 30 px, caption 12 | h1 24/600, seção 16/600, rótulo de seção 14/700 caixa alta, corpo 13–14, rótulo de campo 12/500, apoio sob input 11/400 | alinhado |
+| Botões | caixa alta, gradiente, sombra | `capitalize`, peso 600, cor sólida da marca | alinhado |
+| Logo / favicon | arquivos locais | `app.atosbank.com.br/brands/atos/logo.svg` e `favicon.ico` | alinhado (logo com fallback local; versão branca do menu continua local) |
+| Padrão de componente | um arquivo por tela | pasta com `index.tsx` (JSX) + `useApp.ts` (estado e regra) | telas e componentes com estado migrados |
+| Template de tela | tela montada à mão | título, `<Options />`, chips de filtro, `<ResumeBar />`, `<TableGrid />`, `<ColumnSelector />`, modais | implementado (Fila e Usuários) |
+| Menu lateral | lista simples | rótulo "SERVIÇOS" + grupos recolhíveis; tema, idioma, notificações e usuário no topo | alinhado |
+| Notificações, datas, i18n, formulários, obrigatório, dark mode | — | sonner, dayjs, pt/en/es, RHF + Yup + `LineErrorForm`, asterisco vermelho, 2 temas | já estava |
+
+**Desvios do DS por acessibilidade (WCAG 2.1 AA)** — marcados com `DESVIO AA` em `theme.ts`. Em todos o valor do DS foi mantido para o
+uso decorativo (ícone, ponto, gráfico) e só o **texto** ou o **contorno de campo** usa a variante que passa em AA:
+
+| Token | DS | Usado aqui | Motivo |
+|---|---|---|---|
+| `text.muted` (claro) | `#939393` (2,9:1) | `#727272` (4,6:1); `iconMuted` mantém `#939393` | texto precisa de 4,5:1 |
+| Texto do badge: success / warning / error / info (claro) | cor do estado sobre `statusBg` (3,7–4,1:1; warning 1,8:1) | `#2a722e` / `#995b00` / `#b72727` / `#1667b7` | texto de 12 px precisa de 4,5:1 |
+| Texto do badge: error / purple (escuro) | `#ef5350` / `#ba68c8` (3,7–3,9:1) | `#f27875` / `#c988d4` | idem |
+| Preenchimento do botão primário (escuro) | `#e85a72` com texto branco (3,4:1) | `#e12847` (4,6:1); links/foco continuam `#e85a72` | texto do botão |
+| Hover do botão primário (escuro) | `#f07686` (2,8:1 com branco) | `#c91f3c` | idem |
+| Borda de campo (input) | `#e0e0e0` / `#2e2e2e` (1,3:1) | `#8f8f8f` / `#7a7a7a` (3:1 ou mais); cards e divisórias seguem o DS | contorno de componente precisa de 3:1 |
+
+Para trocar qualquer um desses valores, edite só `theme.ts`.
+
+**Padrão de componente** (`index.tsx` + `useApp.ts`): aplicado a Login, TicketList, TicketDetail, Reports, UserAdmin, Layout, NewTicketModal,
+UserFormDialog, TableGrid, ColumnSelector e AttachmentField. Componentes puramente visuais e sem estado (`Options`, `FilterChips`,
+`ResumeBar`) ficam só com `index.tsx`.
+
+**Prints para o PR:** `npm install`, `npx playwright install chromium`, `npm run dev` (e a API, para a tela de usuários) e, em outro terminal,
+`npm run prints`. Saem em `./prints`: login, fila, detalhe, relatórios e usuários, em `-claro` e `-escuro`.
+
+## Filtros dos relatórios (RF08)
+
+A tela de relatórios filtra por **grupo empresarial, produto, categoria e período (data inicial e final)**. Os filtros se combinam (E lógico)
+e atualizam de uma vez os indicadores, o gráfico por produto, a tabela de categorias e a lista de chamados próximos do SLA. Há chips dos
+filtros ativos (cada um removível), botão **Limpar filtros** e uma mensagem própria quando nenhum chamado atende aos filtros. A regra fica em
+`Reports/filters.ts` (testada em `filters.test.ts`); o período inclui o dia inicial e o final inteiros. Para o cliente o grupo empresarial é
+fixo e não é limpo. Em telas pequenas os filtros empilham e o gráfico vira barras horizontais.
+
+## Anexos na resposta ao cliente
+
+No detalhe do chamado, o formulário de resposta tem **Anexar arquivo**: até 5 arquivos de 25 MB cada (`MAX_FILE_MB` em `src/attachments.ts`); imagens (PNG, JPG, GIF, WebP), PDF, Word,
+Excel, TXT e CSV (SVG e executáveis são recusados). A validação é feita na hora de escolher (`src/attachments.ts`), com o motivo de cada
+recusa sob o campo (`LineErrorForm`); cada anexo tem prévia e botão de remover. Na conversa, imagens aparecem como miniatura (abre em nova aba)
+e os demais arquivos como link para baixar. **Por enquanto os anexos ficam só em memória do navegador** (a conversa do chamado ainda é mockada);
+para persistir é preciso um endpoint de upload e armazenamento no backend.
 
 ## Padrões do projeto
 
@@ -84,37 +131,26 @@ qualquer rota (fallback de SPA); o `vite dev` e o `vite preview` já fazem isso.
 
 ## Estrutura
 
-O projeto é **TypeScript** (`strict`). Para checar os tipos: `npm run typecheck` (o `npm run build` também checa).
+O projeto é **TypeScript** (`strict`). Checar os tipos: `npm run typecheck` (o `npm run build` também checa). Testes: `npm test`.
 
 ```
 src/
-├─ main.tsx              # bootstrap
-├─ SupportPortal.tsx     # estado global, ThemeProvider, Toaster, LocalizationProvider e rotas
-├─ types.ts              # tipos de domínio (Ticket, Session, Role, ViewId...)
-├─ api.ts                # cliente HTTP da API + tipos dos DTOs (chamados, usuários, grupos)
-├─ auth.ts               # papel da conta no login simulado (admin / equipe)
-├─ dates.ts              # dayjs: formatos DD/MM/YYYY e leitura de datas da API
-├─ notify.ts             # notifyApiError (sonner)
-├─ tokens.ts             # valores do Design System
-├─ theme.ts              # tema MUI (claro/escuro), com a extensão de tipo `theme.atos`
-├─ data.ts               # constantes de domínio e dados mockados da fila
-├─ i18n/                 # configuração do i18next e locales pt.ts / en.ts / es.ts
+├─ main.tsx · SupportPortal.tsx   # bootstrap · estado global, tema, Toaster, datas e rotas
+├─ types.ts · api.ts · auth.ts · attachments.ts · dates.ts · notify.ts · data.ts
+├─ theme.ts                       # tokens do DS (claro/escuro) + tema MUI
+├─ i18n/                          # i18next e locales pt.ts / en.ts / es.ts
 └─ components/
-   ├─ form/              # LineErrorForm e FormTextField (react-hook-form)
-   ├─ Login.tsx          # tela de login única
-   ├─ Layout.tsx         # Sidebar (Drawer) e TopBar (AppBar, notificações)
-   ├─ LanguageSwitcher.tsx
-   ├─ TicketList.tsx     # fila / "Meus chamados", filtros (inclusive por data), modal de novo chamado
-   ├─ TicketDetail.tsx   # conversa, notas internas, SLA, assumir / repassar
-   ├─ Reports.tsx        # relatórios
-   ├─ UserAdmin.tsx      # administração: cadastro de usuários (API real)
-   └─ ui.tsx             # marca, chips de status, SLA, cartões de indicador
+   ├─ Login/ · Layout/ · TicketList/ · TicketDetail/ · Reports/ · UserAdmin/      # telas: index.tsx + useApp.ts
+   ├─ NewTicketModal/ · UserFormDialog/ · AttachmentField/                          # modais e campos com estado
+   ├─ Options/ · FilterChips/ · ResumeBar/ · TableGrid/ · ColumnSelector/           # templates do DS
+   ├─ form/                       # LineErrorForm e FormTextField (react-hook-form)
+   ├─ LanguageSwitcher.tsx · ui.tsx
 ```
 
-A logo está em `public/` (`atos-capital-logo.png` e a versão branca para fundos escuros).
-Se receber um arquivo novo da marca, remova o fundo branco e gere a versão branca antes de trocar.
-
 ## Login único e papéis
+
+O login usa o layout "Fundo Animado Profissional": `Login/AnimatedBackground.tsx` (grade, brilhos, órbitas e feixes com as cores dos tokens, nos dois
+temas; desligado quando o sistema pede menos movimento), logo da Atos Capital no topo e cartão em vidro.
 
 Há **uma única tela de login** (e-mail corporativo + senha) e **dois tipos de conta**; o perfil vem da conta, não de uma aba:
 

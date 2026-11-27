@@ -15,7 +15,9 @@ const pt = {
     email: 'Informe um e-mail válido.',
     passwordMin: 'A senha deve ter pelo menos {{min}} caracteres.',
     titleMax: 'O título deve ter no máximo {{max}} caracteres.',
+    attachMax: 'Você pode anexar no máximo {{max}} arquivos.', attachSize: '"{{name}}" passa de {{size}} MB.', attachType: '"{{name}}" não é um tipo de arquivo permitido.', attachEmpty: '"{{name}}" está vazio.',
   },
+  attachments: { add: 'Anexar arquivo', hint: 'Até {{max}} arquivos de {{size}} MB. Imagens, PDF, Word, Excel, TXT ou CSV.', selected: 'Anexos selecionados ({{n}} de {{max}})', remove: 'Remover anexo {{name}}', sent: 'Anexos', openImage: 'Abrir imagem {{name}}' },
   api: {
     noToken: 'Sessão sem token de acesso à API. Entre novamente no portal.',
     network: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
@@ -24,6 +26,12 @@ const pt = {
     generic: 'Não foi possível concluir a solicitação. Tente novamente.',
   },
   a11y: { skipToContent: 'Pular para o conteúdo', mainMenu: 'Menu principal', notificationsUnread: 'Notificações, {{n}} não lidas', unread: 'não lida' },
+  grid: {
+    rowsPerPage: 'Linhas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
+    pagination: { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' },
+    selectAll: 'Selecionar todos desta página', selectRow: 'Selecionar chamado {{id}}', actions: 'Ações', removeFilter: 'Remover filtro {{name}}',
+  },
+  columns: { button: 'Colunas', title: 'Colunas visíveis', restore: 'Restaurar padrão' },
   brand: { alt: 'Atos Capital' },
   sla: {
     title: 'Prazo de SLA', done: 'concluído', met: 'cumprido', remaining: '{{hours}}h restantes',
@@ -47,6 +55,7 @@ const pt = {
   nav: {
     queue: 'Fila de atendimento', myTickets: 'Meus chamados', reports: 'Relatórios', users: 'Cadastro de usuários',
     secure: 'Ambiente seguro', themeDark: 'Tema escuro', themeLight: 'Tema claro', logout: 'Sair',
+    services: 'SERVIÇOS', groups: { support: 'Suporte', admin: 'Administrativo' }, userMenu: 'Menu do usuário {{name}}',
     closeMenu: 'Fechar menu', openMenu: 'Abrir menu', breadcrumbRoot: 'Central de atendimento',
     captions: { cliente: 'Sincronizado via SSO', agente: 'Equipe de suporte', admin: 'Administração do sistema' },
     roleLabels: { cliente: 'Cliente Atos Capital', agente: 'Equipe de suporte', admin: 'Administrador' },
@@ -73,14 +82,13 @@ const pt = {
     notFoundTitle: 'Nenhum chamado encontrado',
     emptyClientText: 'Quando precisar de ajuda, abra um chamado e acompanhe por aqui.',
     emptyTeamText: 'Bom trabalho, tudo em dia.', notFoundText: 'Tente buscar por outro número, empresa ou categoria.',
-    removeFilter: 'Remover filtro {{name}}', resultsCount: '{{n}} chamados encontrados', openTicket: 'Abrir chamado {{id}}',
-    pagination: { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' },
+    resultsCount: '{{n}} chamados encontrados', openTicket: 'Abrir chamado {{id}}',
+    applyFilters: 'Aplicar', exported: '{{n}} chamados exportados.',
     clearFilters: 'Limpar filtros',
     table: {
       label: 'Chamados', ticket: 'Chamado', categoryProduct: 'Categoria e produto', company: 'Empresa',
-      priority: 'Prioridade', agent: 'Agente', status: 'Status', noAgent: 'Sem agente',
+      priority: 'Prioridade', agent: 'Agente', status: 'Status', noAgent: 'Sem agente', opened: 'Aberto em',
     },
-    rowsPerPage: 'Linhas por página', displayedRows: '{{from}}–{{to}} de {{total}}',
     insights: {
       region: 'Resumo dos chamados', overview: 'Visão geral', byStatus: 'Chamados por status',
       inService: 'Em atendimento', waitingYou: 'Aguardando você', done: 'Concluídos',
@@ -121,6 +129,9 @@ const pt = {
     totalPeriod: 'Chamados no período', currentFilter: 'no filtro atual',
     resolved: 'Resolvidos ou fechados', done: 'concluídos', nearSla: 'Próximos do SLA', needAttention: 'exigem atenção',
     byProduct: 'Chamados por produto', byCategory: 'Chamados recorrentes por categoria',
+    filters: { region: 'Filtros do relatório', product: 'Produto', allProducts: 'Todos os produtos', category: 'Categoria', allCategories: 'Todas as categorias',
+      dateFrom: 'Data inicial', dateTo: 'Data final', clear: 'Limpar filtros' },
+    noResultsTitle: 'Nenhum chamado para os filtros selecionados', noResultsText: 'Ajuste ou limpe os filtros para ver os relatórios.', noData: 'Ainda não há chamados para gerar relatórios.',
     chartAlt: 'Gráfico de barras: chamados por produto. {{data}}',
     atRiskTitle: 'Chamados próximos do SLA', noRisk: 'Nenhum chamado em risco no momento.',
   },
@@ -128,6 +139,7 @@ const pt = {
     eyebrow: 'Administração', title: 'Cadastro de usuários',
     subtitle: 'Cadastre quem pode acessar o portal e defina o perfil de cada pessoa.',
     newUser: 'Novo usuário', group: 'Grupo de empresa', name: 'Nome completo', email: 'E-mail',
+    searchPlaceholder: 'Buscar por nome ou e-mail', searchAria: 'Buscar usuários',
     emailPlaceholder: 'nome@empresa.com', role: 'Perfil',
     roles: { Cliente: 'Cliente', Agente: 'Agente', Supervisor: 'Supervisor', Admin: 'Administrador' },
     roleHints: {

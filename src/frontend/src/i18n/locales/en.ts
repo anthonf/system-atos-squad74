@@ -15,7 +15,9 @@ const en: Locale = {
     email: 'Enter a valid e-mail address.',
     passwordMin: 'The password must have at least {{min}} characters.',
     titleMax: 'The title must have at most {{max}} characters.',
+    attachMax: 'You can attach at most {{max}} files.', attachSize: '"{{name}}" is larger than {{size}} MB.', attachType: '"{{name}}" is not an allowed file type.', attachEmpty: '"{{name}}" is empty.',
   },
+  attachments: { add: 'Attach file', hint: 'Up to {{max}} files of {{size}} MB. Images, PDF, Word, Excel, TXT or CSV.', selected: 'Selected attachments ({{n}} of {{max}})', remove: 'Remove attachment {{name}}', sent: 'Attachments', openImage: 'Open image {{name}}' },
   api: {
     noToken: 'Session without an API access token. Please sign in to the portal again.',
     network: 'Could not connect to the server. Check your connection and try again.',
@@ -24,6 +26,12 @@ const en: Locale = {
     generic: 'The request could not be completed. Please try again.',
   },
   a11y: { skipToContent: 'Skip to content', mainMenu: 'Main menu', notificationsUnread: 'Notifications, {{n}} unread', unread: 'unread' },
+  grid: {
+    rowsPerPage: 'Rows per page', displayedRows: '{{from}}–{{to}} of {{total}}',
+    pagination: { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },
+    selectAll: 'Select all on this page', selectRow: 'Select row {{id}}', actions: 'Actions', removeFilter: 'Remove filter {{name}}',
+  },
+  columns: { button: 'Columns', title: 'Visible columns', restore: 'Restore default' },
   brand: { alt: 'Atos Capital' },
   sla: {
     title: 'SLA deadline', done: 'completed', met: 'met', remaining: '{{hours}}h left',
@@ -47,6 +55,7 @@ const en: Locale = {
   nav: {
     queue: 'Support queue', myTickets: 'My tickets', reports: 'Reports', users: 'User registration',
     secure: 'Secure environment', themeDark: 'Dark theme', themeLight: 'Light theme', logout: 'Sign out',
+    services: 'SERVICES', groups: { support: 'Support', admin: 'Administrative' }, userMenu: 'User menu for {{name}}',
     closeMenu: 'Close menu', openMenu: 'Open menu', breadcrumbRoot: 'Support center',
     captions: { cliente: 'Synchronized via SSO', agente: 'Support team', admin: 'System administration' },
     roleLabels: { cliente: 'Atos Capital customer', agente: 'Support team', admin: 'Administrator' },
@@ -73,14 +82,13 @@ const en: Locale = {
     notFoundTitle: 'No tickets found',
     emptyClientText: 'Whenever you need help, open a ticket and follow it here.',
     emptyTeamText: 'Good job, everything is up to date.', notFoundText: 'Try searching by another number, company or category.',
-    removeFilter: 'Remove filter {{name}}', resultsCount: '{{n}} tickets found', openTicket: 'Open ticket {{id}}',
-    pagination: { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },
+    resultsCount: '{{n}} tickets found', openTicket: 'Open ticket {{id}}',
+    applyFilters: 'Apply', exported: '{{n}} tickets exported.',
     clearFilters: 'Clear filters',
     table: {
       label: 'Tickets', ticket: 'Ticket', categoryProduct: 'Category and product', company: 'Company',
-      priority: 'Priority', agent: 'Agent', status: 'Status', noAgent: 'No agent',
+      priority: 'Priority', agent: 'Agent', status: 'Status', noAgent: 'No agent', opened: 'Opened on',
     },
-    rowsPerPage: 'Rows per page', displayedRows: '{{from}}–{{to}} of {{total}}',
     insights: {
       region: 'Ticket summary', overview: 'Overview', byStatus: 'Tickets by status',
       inService: 'In progress', waitingYou: 'Waiting for you', done: 'Completed',
@@ -121,6 +129,9 @@ const en: Locale = {
     totalPeriod: 'Tickets in the period', currentFilter: 'in the current filter',
     resolved: 'Resolved or closed', done: 'completed', nearSla: 'Near SLA', needAttention: 'need attention',
     byProduct: 'Tickets by product', byCategory: 'Recurring tickets by category',
+    filters: { region: 'Report filters', product: 'Product', allProducts: 'All products', category: 'Category', allCategories: 'All categories',
+      dateFrom: 'Start date', dateTo: 'End date', clear: 'Clear filters' },
+    noResultsTitle: 'No tickets match the selected filters', noResultsText: 'Adjust or clear the filters to see the reports.', noData: 'There are no tickets yet to build reports.',
     chartAlt: 'Bar chart: tickets by product. {{data}}',
     atRiskTitle: 'Tickets near SLA', noRisk: 'No tickets at risk right now.',
   },
@@ -128,6 +139,7 @@ const en: Locale = {
     eyebrow: 'Administration', title: 'User registration',
     subtitle: 'Register who can access the portal and define each person’s profile.',
     newUser: 'New user', group: 'Company group', name: 'Full name', email: 'E-mail',
+    searchPlaceholder: 'Search by name or e-mail', searchAria: 'Search users',
     emailPlaceholder: 'name@company.com', role: 'Profile',
     roles: { Cliente: 'Customer', Agente: 'Agent', Supervisor: 'Supervisor', Admin: 'Administrator' },
     roleHints: {
