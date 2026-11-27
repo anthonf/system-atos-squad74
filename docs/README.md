@@ -1,24 +1,42 @@
-# Documentação — Atos Support Hub (Squad 74)
+# Documentação — SupportAtos (Squad 74)
 
-> Branch: `docs/documentacao` | Fonte: `Documentação de um Produto de Software v3.0` + `Entrega Parcial - Takeoff`
-> Projeto: Plataforma de suporte técnico integrada e multicanal — Unidade de Bank, Atos Capital.
-> Stack: C#/.NET + React + PostgreSQL + n8n | Método: Kanban + modelagem UML/RUP
+Índice da documentação do projeto. A documentação combina os **documentos acadêmicos** da entrega, os **guias técnicos** dos módulos e os **registros de QA e histórico**.
 
-**Autores:** João Pedro Alves Seixas; José Henrique Maciel Dantas; Vinícius A. Sampaio; Anthony Santos Costa; Kayone Silva do Nascimento; Danilo Sá Almeida; Marcus Lucas Dantas da Silva (@Marcus-dnts); Pedro Henrique Nunes de Melo.
-**Aracaju – 2026 | Docente:** Profa. Ana Paula Gonçalves Serra
+**Projeto:** plataforma de suporte técnico integrada e multicanal — Unidade Bank, Atos Capital.
+**Stack:** .NET 10, ASP.NET Core, EF Core 10, PostgreSQL 17, React 18, TypeScript, Vite, Material UI e n8n.
 
-## Índice
+## Documentos acadêmicos
 
-- [01 — Introdução, Glossário e Visão Geral](./01-visao-geral.md)
-  - Tema, objetivo, delimitação, justificativa, método Kanban, organização, glossário, descrição do problema, envolvidos, RN01–RN18
-- [02 — Requisitos do Sistema](./02-requisitos.md)
-  - RF01–RF13, atores, UC01–UC11b/UC13, RNFs, protótipo, navegação, métricas e cronograma
-- [03 — Análise, Design e Dados](./03-arquitetura-dados.md)
-  - Arquitetura desacoplada, domínio, interação/sequência, classes, atividades, estados, componentes, modelo de dados (8 tabelas) com diagrama ER e dicionário, ambiente, integrações externas
-- [04 — Implementação, Testes, Implantação e Manual](./04-implementacao-testes.md)
-  - Boas práticas, plano de testes, implantação, manual usuário, conclusões, bibliografia
-- [05 — Entrega Parcial Takeoff — Software & IA](./05-entrega-parcial-takeoff.md)
-  - Problema/personas IA-augmented, backlog AI-first, banco/API, arquitetura/stack, relato do processo
+| Documento | Conteúdo |
+|---|---|
+| [01 — Introdução, glossário e visão geral](01-visao-geral.md) | tema, objetivo, delimitação, justificativa, Kanban, glossário, problema, envolvidos e RN01–RN18 |
+| [02 — Requisitos do sistema](02-requisitos.md) | RF01–RF13, atores, UC01–UC11b/UC13, RNFs, protótipo, navegação, métricas e cronograma |
+| [02b — Casos de uso](02b-casos-de-uso.md) | especificação dos casos de uso |
+| [03 — Análise, design e dados](03-arquitetura-dados.md) | arquitetura, domínio, sequência, classes, atividades, estados, componentes e modelo de dados |
+| [04 — Implementação, testes e implantação](04-implementacao-testes.md) | boas práticas, plano de testes, implantação, manual e conclusões |
+| [05 — Entrega Parcial Takeoff](05-entrega-parcial-takeoff.md) | problema, personas, backlog AI-first, banco/API, arquitetura e relato do processo |
+
+> Os documentos acadêmicos preservam a concepção e os artefatos da disciplina. A implementação evoluiu depois deles; para o estado atual, consulte as seções técnicas abaixo.
+
+## Documentação técnica
+
+| Categoria | Conteúdo |
+|---|---|
+| [Arquitetura](arquitetura/README.md) | camadas, stack, estrutura, dados e integrações |
+| [Desenvolvimento](desenvolvimento/README.md) | setup local, autenticação interna, auditoria e comandos |
+| [API](api/README.md) | grupos de endpoints, autenticação, policies e convenções |
+| [Funcionalidades](funcionalidades/README.md) | chamados, SLA, anexos, automações, usuários e experiência |
+| [QA](qa/README.md) | suítes, relatórios e evidências de teste |
+| [Histórico](historico/README.md) | contratos e documentos superados |
+
+## Documentação por módulo
+
+| Módulo | Documento |
+|---|---|
+| Backend | [src/backend/README.md](../src/backend/README.md) |
+| Frontend | [src/frontend/README.md](../src/frontend/README.md) |
+| n8n | [integrations/n8n/README.md](../integrations/n8n/README.md) |
+| E2E | [tests/e2e/README.md](../tests/e2e/README.md) |
 
 ## MVP delimitado (RN18)
 
@@ -30,42 +48,38 @@ Fora do escopo (Fase 2): e-mail inbound, WhatsApp, triagem por IA, base de conhe
 
 `ABERTO → EM_ANDAMENTO → AGUARDANDO_CLIENTE → RESOLVIDO → FECHADO`
 
-Transições inválidas (ex.: `FECHADO → ABERTO`) são bloqueadas. Ver RN04 e UC04a/b/c.
+Transições inválidas (por exemplo, `FECHADO → ABERTO`) são bloqueadas. Ver RN04 e UC04a/b/c.
 
 ## Diagramas
 
-Os diagramas ficam em `docs/img/` e são referenciados nos documentos da pasta.
+Os diagramas ficam em `docs/img/` e são referenciados nos documentos acadêmicos.
 
 ### Figura 1 — Casos de uso
 
-![Figura 1 – Casos de Uso](./img/figura1-casos-de-uso.png)
+![Figura 1 — Casos de uso](img/figura1-casos-de-uso.png)
 
 ### Figura 2 — Diagrama de classes
 
-![Figura 2 – Diagrama de Classes](./img/figura2-classes.png)
+![Figura 2 — Diagrama de classes](img/figura2-classes.png)
 
 ### Figura 3 — Diagrama de estados do chamado
 
-![Figura 3 – Diagrama de Estados](./img/figura3-diagrama-estados.png)
+![Figura 3 — Diagrama de estados](img/figura3-diagrama-estados.png)
 
 ### Figura 4 — Diagrama de atividades
 
-![Figura 4 – Diagrama de Atividades](./img/figura4-diagrama-atividades.png)
+![Figura 4 — Diagrama de atividades](img/figura4-diagrama-atividades.png)
 
 ### Regras de negócio
 
-![Regras de Negócio](./img/regras-de-negocio.png)
+![Regras de negócio](img/regras-de-negocio.png)
 
-O diagrama entidade-relacionamento do banco está em [03 — Análise, Design e Dados](./03-arquitetura-dados.md#472-diagrama-entidade-relacionamento).
+O diagrama entidade-relacionamento está em [03 — Análise, design e dados](03-arquitetura-dados.md#472-diagrama-entidade-relacionamento).
 
-## Como contribuir
+## Equipe
 
-1. Você já está em `docs/documentacao` (saiu da `main`).
-2. Edite os `.md` desta pasta.
-3. Suba por PR:
+**Autores:** João Pedro Alves Seixas; José Henrique Maciel Dantas; Vinícius A. Sampaio; Anthony Santos Costa; Kayone Silva do Nascimento; Danilo Sá Almeida; Marcus Lucas Dantas da Silva (@Marcus-dnts); Pedro Henrique Nunes de Melo; Gabriel Guimarães.
 
-```powershell
-git add docs/
-git commit -m "docs: adiciona documentacao em md"
-git push -u origin docs/documentacao
-```
+**Docente:** Profa. Ana Paula Gonçalves Serra.
+
+**Aracaju — 2026.**

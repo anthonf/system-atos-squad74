@@ -1,5 +1,7 @@
 # Documentação de Autenticação
 
+> **Documento histórico.** Registro da fase de autenticação por API key e JWT anterior à autenticação interna por e-mail/senha. Alguns trechos citam SSO, login mock no frontend e URLs HTTP antigas. Para o comportamento atual, consulte [Autenticação](../api/autenticacao.md) e [Autenticação própria — Fase 3](../desenvolvimento/autenticacao-fase3.md).
+
 ## Objetivo
 
 Este documento descreve como a API do SupportAtos autentica e autoriza:
