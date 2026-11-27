@@ -3,6 +3,8 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -24,10 +26,7 @@ public class ConsultarChamadoUseCase
         var chamado = await _chamadoRepository.GetByCodigoPublicoComHistoricoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
-        if (usuarioAtual.Papel == PapelUsuario.Cliente && chamado.GrupoEmpresaId != usuarioAtual.GrupoEmpresaIdInterno)
-        {
-            throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-        }
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuarioAtual, codigoPublico);
 
         // Cliente vê só conversa pública; agente/supervisor/admin veem notas internas também.
         var visiveis = usuarioAtual.Papel == PapelUsuario.Cliente
@@ -36,9 +35,10 @@ public class ConsultarChamadoUseCase
 
         var interacoes = visiveis
             .OrderBy(i => i.CriadoEm)
-            .Select(DtoMapper.ToDto)
+            .Select(i => DtoMapper.ToDto(i))
             .ToList();
 
-        return new ChamadoDetalheDto(DtoMapper.ToDto(chamado), interacoes);
+        return new ChamadoDetalheDto(DtoMapper.ToDto(chamado,
+            apuracaoSla: CalculadorSla.Calcular(chamado, DateTime.UtcNow)), interacoes);
     }
 }

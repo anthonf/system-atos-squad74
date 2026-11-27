@@ -1,7 +1,13 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using SupportAtos.Api.Authentication;
 using SupportAtos.Api.Middleware;
@@ -10,8 +16,13 @@ using SupportAtos.Api.Providers;
 using SupportAtos.Api.Security;
 using SupportAtos.Application;
 using SupportAtos.Application.Abstractions;
+using SupportAtos.Application.Options;
+using SupportAtos.Application.Ports;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 using SupportAtos.Infrastructure;
+using SupportAtos.Infrastructure.Repositories;
+using SupportAtos.Infrastructure.Security;
 using SupportAtos.Infrastructure.Webhooks;
 
 if (args.Contains("--generate-api-key"))
@@ -20,7 +31,16 @@ if (args.Contains("--generate-api-key"))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--check-dev-auth").ToArray());
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not ("--check-dev-auth" or "--bootstrap-admin")).ToArray());
+
+if (args.Contains("--bootstrap-admin"))
+{
+    if (builder.Environment.IsDevelopment())
+        SupportAtos.Api.DevelopmentDatabaseConfiguration.ParseDockerConnection(builder.Configuration.GetConnectionString("DefaultConnection"));
+    if (args.Length != 1) { Console.Error.WriteLine("Use somente --bootstrap-admin; os dados são solicitados no terminal."); Environment.ExitCode = 1; return; }
+    Environment.ExitCode = await BootstrapAdminCommand.ExecutarAsync(builder.Configuration, builder.Environment);
+    return;
+}
 
 if (args.Contains("--check-dev-auth"))
 {
@@ -36,6 +56,9 @@ if (args.Contains("--check-dev-auth"))
     return;
 }
 
+if (builder.Environment.IsDevelopment())
+    SupportAtos.Api.DevelopmentDatabaseConfiguration.ParseDockerConnection(builder.Configuration.GetConnectionString("DefaultConnection"));
+
 var apiKeySettings = builder.Configuration
     .GetSection(ApiKeySettings.SectionName)
     .Get<ApiKeySettings>() ?? new ApiKeySettings();
@@ -45,6 +68,14 @@ var webhookSettings = builder.Configuration
     .GetSection(WebhookSettings.SectionName)
     .Get<WebhookSettings>() ?? new WebhookSettings();
 WebhookSettingsValidator.Validar(webhookSettings, builder.Environment);
+var distribuicaoWebhook = builder.Configuration.GetSection("DistribuicaoWebhook").Get<DistribuicaoWebhookSettings>() ?? new();
+WebhookSettingsValidator.Validar(new WebhookSettings { PortalUrl = distribuicaoWebhook.Url, ApiKey = distribuicaoWebhook.ApiKey }, builder.Environment);
+
+var anexosSettings = builder.Configuration
+    .GetSection(AnexosSettings.SectionName)
+    .Get<AnexosSettings>() ?? new AnexosSettings();
+AnexosSettingsValidator.Validar(anexosSettings, builder.Environment);
+builder.Services.Configure<AnexosSettings>(builder.Configuration.GetSection(AnexosSettings.SectionName));
 
 if (!string.IsNullOrWhiteSpace(webhookSettings.ApiKey))
 {
@@ -59,6 +90,51 @@ if (!string.IsNullOrWhiteSpace(webhookSettings.ApiKey))
 }
 
 builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection(ApiKeySettings.SectionName));
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = anexosSettings.MaxTamanhoTotalPorEnvioBytes;
+    options.ValueCountLimit = anexosSettings.MaxArquivosPorEnvio + 2;
+    options.MultipartHeadersLengthLimit = 16 * 1024;
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("anexos", context =>
+    {
+        var usuario = context.User.FindFirst("sub")?.Value
+            ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var particao = string.IsNullOrWhiteSpace(usuario)
+            ? $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"}"
+            : $"usuario:{usuario}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(particao, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            QueueLimit = 0
+        });
+    });
+    options.OnRejected = async (rejected, cancellationToken) =>
+    {
+        var response = rejected.HttpContext.Response;
+        if (response.HasStarted)
+        {
+            return;
+        }
+
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+        response.ContentType = "application/problem+json";
+        await response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Muitas requisições",
+            Detail = "Muitos envios de anexos em pouco tempo. Tente novamente em instantes.",
+            Instance = rejected.HttpContext.Request.Path
+        }, cancellationToken: cancellationToken);
+    };
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -91,7 +167,11 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddNpgSql(
+        connectionString: builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty,
+        name: "database",
+        tags: new[] { "ready" });
 
 var origensFrontend = builder.Configuration.GetSection("Cors:AllowedOrigins").GetChildren()
     .Select(origem => origem.Value)
@@ -102,6 +182,8 @@ if (origensFrontend.Length == 0 && builder.Environment.IsDevelopment())
     origensFrontend = new[] { "http://localhost:5173" };
 }
 
+origensFrontend = origensFrontend.Select(o => CsrfProtectionMiddleware.ValidarOrigem(o!)).ToArray();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
@@ -110,13 +192,29 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins(origensFrontend!)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .AllowCredentials();
         }
     });
 });
 
 builder.Services.AddApplication();
+builder.Services.AddOptions<InatividadeClienteOptions>()
+    .Bind(builder.Configuration.GetSection(InatividadeClienteOptions.SectionName))
+    .Validate(p => p.Valida(), "InatividadeCliente exige PrazoMinutos entre 1 e 525600 e Acao=Fechar; escalonamento nao possui mecanismo implementado.")
+    .ValidateOnStart();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddOptions<AuthSettings>()
+    .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))
+    .Validate(a => a.RefreshTokenCookieSameSite is "Strict" or "Lax" or "None", "Auth:RefreshTokenCookieSameSite invalido.")
+    .Validate(a => a.RefreshTokenCookieSecure || (builder.Environment.IsDevelopment() && a.RefreshTokenCookieSameSite != "None"),
+        "Cookie refresh exige Secure fora de Development; SameSite=None sempre exige Secure.")
+    .ValidateOnStart();
+builder.Services.AddScoped<IHashSenha, Argon2idHashSenha>();
+builder.Services.AddScoped<ITokenGerador, JwtTokenGerador>();
+builder.Services.AddScoped<IRefreshTokenGerador, RefreshTokenGerador>();
+builder.Services.AddScoped<ISessaoAutenticacaoRepository, SessaoAutenticacaoRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSsoAuthentication(builder.Configuration);
 builder.Services.AddAuthorization(options =>
 {
@@ -162,6 +260,7 @@ builder.Services.AddAuthorization(options =>
             .RequireAuthenticatedUser()
             .RequireAssertion(context =>
                 context.User.HasClaim(AuthenticationSetup.ScopeClaim, AuthenticationSetup.PortalScope)
+                || context.User.IsInRole(nameof(PapelUsuario.Cliente))
                 || context.User.IsInRole(nameof(PapelUsuario.Admin))
                 || context.User.IsInRole(nameof(PapelUsuario.Supervisor))
                 || context.User.IsInRole(nameof(PapelUsuario.Agente))));
@@ -177,7 +276,20 @@ builder.Services.AddSingleton<ISecurityRateLimiter, SecurityRateLimiter>();
 
 var app = builder.Build();
 
+// Migrations sao uma operacao explicita de deploy/setup, nunca um efeito do startup.
+// RF09: iniciar a API nao autoriza alterar o schema de um banco existente.
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.Use(async (context, next) =>
+{
+    var limite = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (limite is not null && !limite.IsReadOnly)
+    {
+        limite.MaxRequestBodySize = anexosSettings.MaxTamanhoTotalPorEnvioBytes + (1024 * 1024);
+    }
+
+    await next(context);
+});
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<SecurityRateLimitMiddleware>();
 
@@ -215,6 +327,10 @@ app.UseStatusCodePages(async statusCodeContext =>
 
 app.UseCors("Frontend");
 
+// Protect login against login-CSRF as well as refresh/logout cookie operations.
+var caminhosCsrf = new[] { "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/ativar" };
+app.UseMiddleware<CsrfProtectionMiddleware>(origensFrontend, caminhosCsrf);
+
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
     app.UseHsts();
@@ -228,10 +344,33 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<PortalUserContextMiddleware>();
 
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false
+}).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var result = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                duration = e.Value.Duration.TotalMilliseconds
+            })
+        });
+        await context.Response.WriteAsync(result);
+    }
+}).AllowAnonymous();
 app.MapControllers();
 
 app.Run();

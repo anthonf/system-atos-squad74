@@ -20,8 +20,6 @@ public class AbrirChamadoPortalInput
 
     public string? MensagemInicial { get; set; }
 
-    public List<AnexoInput>? Anexos { get; set; }
-
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? CamposExtras { get; set; }
 }
@@ -42,15 +40,6 @@ public class PortalGrupoInput
     public string? Id { get; set; }
 
     public string? Nome { get; set; }
-}
-
-public class AnexoInput
-{
-    public string? NomeArquivo { get; set; }
-
-    public string? Url { get; set; }
-
-    public int TamanhoBytes { get; set; }
 }
 
 public sealed class StringOuNumeroConverter : JsonConverter<string?>

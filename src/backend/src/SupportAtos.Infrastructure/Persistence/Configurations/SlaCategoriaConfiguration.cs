@@ -12,6 +12,7 @@ public class SlaCategoriaConfiguration : IEntityTypeConfiguration<SlaCategoria>
         builder.ToTable("sla_config");
 
         builder.HasKey(s => s.Id);
+        builder.Property(s => s.Versao).HasColumnName("versao").HasDefaultValue(1).IsConcurrencyToken();
 
         builder.Property(s => s.Id)
             .HasColumnName("id");

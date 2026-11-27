@@ -1,216 +1,282 @@
 # SupportAtos API
 
-Backend do sistema de suporte (portal do cliente + painel do atendente). Se você é do squad e só quer **rodar e testar**, segue o roteiro abaixo — dá uns 10 minutos na primeira vez e 2 minutos no dia a dia.
+Backend .NET 10 / ASP.NET Core, EF Core 10 e PostgreSQL 17, organizado em Domain, Application, Infrastructure e Api. Controllers chamam casos de uso; persistência fica em Infrastructure.
 
-Stack: **C# / .NET 10**, **Clean Architecture**, **EF Core 10** + **PostgreSQL**.
+O [README principal](../../README.md) é a fonte oficial do setup. A Etapa B fornece `setup.ps1` e `start.ps1` na raiz, com verificações `-CheckOnly`, EF local 10.0.0 e confirmações interativas para alterações de banco. Consulte as condições de preservação de credenciais e volumes antes de executar.
 
-> Todos os comandos desta página assumem que seu terminal está em `src/backend/`.
+## Ambiente oficial
 
-## O que você precisa
+- Compose: este diretório, `docker-compose.yml`; sobe somente PostgreSQL 17 em `127.0.0.1:${SUPPORTATOS_DB_PORT:-5433}` (porta HOST configurável; interna `5432`).
+- Preservar serviço/container `supportatos-db`, projeto Compose e volume `backend_supportatos-db-data` (projeto padrão `backend`). Não executar o Compose legado em `Db.SuporteAtos/`.
+- API: `https://localhost:7099`, com `--launch-profile https`. Endereços HTTP anteriores preservados para compatibilidade.
+- Frontend: `https://localhost:5173`, chama a API diretamente e exige HTTPS local.
+- Autenticação ativa: login próprio JWT RS256/refresh cookie; API keys separadas para integrações. Não usar Admin mock ou SQL histórico no onboarding.
 
-- [.NET SDK 10](https://dotnet.microsoft.com/download)
-- PostgreSQL rodando (nativo na `5432` **ou** Docker na `5433` — escolha um, ver passo 1)
-- Tool do EF Core (uma vez só):
-  ```bash
-  dotnet tool install --global dotnet-ef
-  ```
+## EF Core e conexão
 
-## Primeira vez (do zero)
+A factory pertence à API e usa seus provedores padrão, sem iniciar host/seeders ou abrir conexão. Precedência: argumentos > ambiente > User Secrets em Development > appsettings do ambiente > appsettings base. `ConnectionStrings__DefaultConnection` continua compatível e sobrescreve User Secrets.
 
-### 1. Suba o banco
+Development aceita exclusivamente o Docker oficial (`127.0.0.1:<SUPPORTATOS_DB_PORT>/supportatos`, padrão `5433`, usuário `admin`); API, EF e bootstrap validam esse destino antes de abrir conexão. A porta vem de `.supportatos.local.env` na raiz (ignorado pelo Git), carregado por `setup.ps1`/`start.ps1`; comandos manuais do Compose usam `--env-file ../../.supportatos.local.env`. PostgreSQL Windows é preservado e não é alternativa para este projeto. Na raiz, `setup.ps1 -CheckOnly` diagnostica fontes antigas sem alterá-las; `setup.ps1 -ConnectionOnly` permite a troca autorizada com backup DPAPI/ACL, validação do cluster e sem migrations/bootstrap. Os wrappers aplicam a mesma conexão verificada aos filhos e restauram o ambiente anterior ao terminar; variáveis permanentes não são modificadas. Veja detalhes no README principal.
 
-**Opção A — Postgres nativo (recomendado no dia a dia):**
-```bash
-psql -h localhost -p 5432 -U postgres -c "CREATE DATABASE supportatos;"
-```
-
-**Opção B — Docker (bom para testes):**
-```bash
-docker compose up -d   # sobe na porta 5433, usuário admin / senha supportatos
-```
-
-### 2. Guarde os segredos na sua máquina (não vão para o git)
-
-O `appsettings.Development.json` versionado tem só placeholders (`__SUA_SENHA__`). Os valores reais ficam no **User Secrets**, fora do repositório:
-
-```bash
-cd src/SupportAtos.Api
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=supportatos;Username=postgres;Password=SUA_SENHA"
-dotnet user-secrets set "Sso:ApiKey" "QUALQUER_VALOR_LOCAL"
-```
-
-Agora a chave pública que valida os tokens de dev (é pública, pode versionar — mas o jeito mais seguro é via secrets também):
+EF não lê launch profiles. Para usar os User Secrets da API, indicar Development. Comandos a partir de `src/backend`:
 
 ```powershell
-# no PowerShell, ainda em src/backend/
-$pem = Get-Content -LiteralPath "tools\SupportAtos.TokenMinter\keys\dev-public.pem" -Raw
-dotnet user-secrets set "Sso:PublicKeyPem" $pem --project src/SupportAtos.Api
+# Sem acesso ao banco; saída contém metadados do destino.
+dotnet ef dbcontext info --project src/SupportAtos.Infrastructure --startup-project src/SupportAtos.Api -- --environment Development
+
+# ALTERA schema: somente na preparação autorizada, após conferir destino/backup.
+dotnet ef database update --project src/SupportAtos.Infrastructure --startup-project src/SupportAtos.Api -- --environment Development
 ```
 
-> Se a pasta `keys/` estiver vazia, gere o par antes: `dotnet run --project tools/SupportAtos.TokenMinter -- generate`
+Migrations permanecem em Infrastructure e são a única fonte do schema. Não aplicar SQL legado em paralelo. A API não aplica migrations automaticamente; o seeder Development cria apenas grupos quando a tabela está vazia. Seed funcional de SLA ainda é pendência.
 
-### 3. Crie as tabelas
+## Rotina após preparação
 
-```bash
-dotnet ef database update --project src/SupportAtos.Infrastructure --startup-project src/SupportAtos.Api
-```
-
-### 4. Compile
-
-```bash
-dotnet build SupportAtos.slnx
-```
-
-### 5. Rode a API
-
-Aqui tem um detalhe: em máquina com OneDrive + política de aplicativos, o `dotnet run` pode ser bloqueado. O jeito que sempre funciona é rodar a DLL direto:
+Com banco, schema, conexão, JWT e certificados preparados, a partir deste diretório:
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-# Obrigatório rodando pela DLL: ela ignora o launchSettings e sem isso sobe na porta 5000
-$env:ASPNETCORE_URLS = "http://localhost:5177"
-Set-Location -LiteralPath "src\SupportAtos.Api\bin\Debug\net10.0"
-dotnet SupportAtos.Api.dll
+dotnet run --project src/SupportAtos.Api --launch-profile https
 ```
 
-Abra `http://localhost:5177/swagger`. Se abriu, o backend está no ar. 🎉
+Swagger: `https://localhost:7099/swagger`. `/health` verifica somente o host. Não encerrar todos os processos dotnet para liberar uma porta; identificar a instância específica.
 
-### 6. Gere seu token e teste
+## Anexos (RF11)
 
-Em **outra janela** do PowerShell (o backend fica preso na primeira):
+Upload e download usam JWT (política `PortalOuEquipe`):
+
+- `POST /api/chamados/{codigoPublico}/anexos` — `multipart/form-data` com `arquivos` (1 a 5 por envio) e `interacaoId` opcional; responde `201` com `AnexoDto[]`.
+- `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` — stream com `Content-Disposition: attachment`, `Cache-Control: private, no-store`. Cliente não recebe anexo de nota interna nem de outro grupo.
+
+A seção `Anexos` em `appsettings.json` define limites por arquivo (10 MB), por envio (5 arquivos/25 MB) e por chamado (20 arquivos/50 MB), extensões permitidas e diretório de armazenamento. O MIME é derivado da extensão no servidor; o `Content-Type` enviado pelo cliente é ignorado. Em Docker, defina `Anexos__DiretorioRaiz` como volume persistente. O antivírus usa implementação nula por padrão; substituir `IAntivirusScanner` por um adaptador ClamAV em produção. Rate limit: 20 envios/minuto por usuário (fallback IP).
+
+Primeiro Admin: usar o comando interativo de [autenticação — fase 3](../../docs/autenticacao-fase3.md) após migrations autorizadas. Preservar credenciais e marcador existentes.
+
+## Apuração do SLA original — RF07 / Issue #41
+
+As regras abaixo são **decisões propostas para o MVP, pendentes de validação contratual**. Não representam uma implementação de calendário comercial, inatividade ou alertas.
+
+- Resposta válida: primeira interação pública enviada por Agente, Supervisor ou Admin em uma operação de resposta. Mensagens iniciais de abertura (inclusive interna), respostas de clientes e notas internas não contam.
+- Cumprimento: evento ocorrido antes ou exatamente no vencimento. Um evento posterior viola o prazo, mesmo que o chamado esteja resolvido ou fechado.
+- Resolução: primeira entrada efetiva em `Resolvido`, registrada em `LogAuditoria`. Fechamento não substitui resolução; `AtualizadoEm` e `FechadoEm` não são utilizados para estimá-la.
+- Reaberturas não reiniciam `SlaPrazoResposta` nem `SlaPrazo`. A primeira resolução determina o resultado do SLA original, mesmo após reabertura; os demais ciclos continuam disponíveis separadamente.
+- Espera pelo cliente não suspende a contagem. Permanecem os vencimentos absolutos calculados na criação, em minutos corridos/UTC.
+- Sem evento conhecido e com histórico completo, o resultado é `Pendente` até o vencimento inclusive e `Violado` depois dele. Para resolução, um fechamento direto sem evento de resolução produz `Indeterminado`, sem presumir uma data.
+- Prazo ausente, cobertura histórica insuficiente ou cadeia de status inconsistente produzem `Indeterminado`. Não são inferidos eventos históricos nem recalculados prazos a partir da configuração atual de SLA.
+
+As consultas de chamados (detalhe/lista e automação) acrescentam `apuracaoSla` ao `ChamadoDto`, mantendo todos os campos anteriores. A propriedade contém `avaliadoEm`, resultados independentes `resposta`/`resolucao`, `historicoCompleto` e `ciclos`. Cada resultado informa `prazo`, `momentoEfetivo`, `estado`, `atrasoSegundos`, `antecedenciaSegundos` e, quando indeterminado, `motivo`. Para evento observado, as diferenças usam seu instante; sem evento, usam `avaliadoEm`. As diferenças são valores não negativos, em segundos sem arredondamento para horas; resultados indeterminados não recebem diferenças estimadas. Respostas de comandos de escrita continuam compatíveis e podem retornar `apuracaoSla: null`; consulte o detalhe para a avaliação completa.
+
+Os ciclos informam início, resolução, fechamento e reabertura. Em dados incompletos, eventos observados continuam disponíveis, porém não atestam a primeira resolução do SLA original. A leitura não grava resultados nem modifica auditoria/webhooks. A listagem executa uma consulta da fila e duas projeções em lote (interações públicas classificadas e transições), sem consultas N+1 e sem devolver conteúdo de notas na apuração.
+
+Por compatibilidade, `ciclos` continua completo tanto na listagem quanto no detalhe, inclusive na automação. O resumo da fila não exige exibir todos os ciclos, mas retirar ou retornar uma lista vazia mudaria o significado do contrato existente. Uma resposta resumida deve ser uma opção explícita futura, não uma alteração silenciosa desse campo.
+
+As fábricas `Interacao.Criar` e `Chamado.AdicionarInteracao` exigem um `bool` de classificação, sem valor padrão nem aceitação de `null`. A propriedade persistida permanece nullable para leitura de legados; novos chamadores precisam decidir explicitamente entre `true` e `false`. Criação e resposta pela API já fornecem essa decisão, inclusive para integrações que utilizam esses endpoints. O seeder automático de Development cria somente empresas. Os SQLs históricos `seed.sql` e `seed_mock.sql` não criam interações; `seed_chamados_exemplo.sql` agora classifica somente as novas linhas (confirmando o papel do autor no INSERT de respostas), sem atualizar as existentes. Esses SQLs continuam fora do setup recomendado; o seed de exemplo não produz auditoria completa e não passa a atestar o SLA original dos chamados sintéticos.
+
+Migration aditiva `AdicionarEvidenciasApuracaoSla`:
+
+- `interacao.resposta_publica_equipe_sla` é nullable: `true` identifica uma resposta válida, `false` uma interação conhecida que não conta, `null` um registro sem classificação histórica. A classificação é definida pelo backend no envio e não muda quando o papel do autor muda.
+- `chamado.historico_sla_completo` tem default `false` para registros anteriores; somente novos chamados criados pelo domínio recebem `true`. Isso evita confundir falta de auditoria antiga com ausência de resoluções anteriores.
+- Não há preenchimento de legados por estimativa. Chamados anteriores à migration são conservadoramente indeterminados para o SLA original, mesmo que existam eventos posteriores conhecidos. A migration preserva mensagens, prazos, papéis e logs anteriores. Uma interação pública sem classificação que possa anteceder a primeira resposta também impede atestar essa primeira resposta.
+
+Aplique a migration pelo procedimento de banco existente antes de utilizar a versão nova da API; ela não é aplicada pelos GETs. Nenhuma migration histórica foi modificada. O frontend ainda não consome essa apuração e continua sujeito às limitações anteriores de apresentação.
+
+Testes específicos, a partir de `src/backend` (QA utiliza PostgreSQL 17 descartável):
 
 ```powershell
-Set-Location -LiteralPath "<caminho>\src\backend"
-.\scripts\mint-token.ps1 -Sub portal-admin -Email admin@atos.com -Name "Admin" -GrupoId grupo-1 -GrupoNome "Grupo Norte" -Admin
+dotnet test tests/SupportAtos.Application.Tests --filter FullyQualifiedName~CalculadorSlaTests
+dotnet test tests/SupportAtos.Qa.Tests --filter 'FullyQualifiedName~ApuracaoSlaPersistenciaTests|FullyQualifiedName~AuditoriaSlaTests|FullyQualifiedName~AuditoriaPersistenciaTests|FullyQualifiedName~SlaRf06Tests'
 ```
 
-O script copia o JWT para a área de transferência. No Swagger, clique em **Authorize**, cole `Bearer <token>` e chame `GET /api/usuarios/1` — esperado: **200**.
+## Monitoramento de SLA — RF09 / Issue #42, etapa 1
 
-## Todo dia (rotina de 2 minutos)
+`MonitoramentoSlaService.AvaliarLoteAsync(depoisId: 0, tamanho: 200)` avalia um lote, sem agendamento,
+HTTP, envio ou alteracao de chamados. O futuro orquestrador deve usar `ProximoId` como cursor exclusivo
+ate receber `Avaliados == 0` e reiniciar em zero na proxima varredura. Limite: 1 a 1000 chamados por lote.
+Cada lote le chamados/evidencias em snapshot consistente, com ate quatro consultas em lote
+(chamados, interacoes, transicoes, supervisores); nenhum conteudo de interacao e carregado.
+`TimeProvider` e injetavel; a avaliacao usa um instante UTC por lote.
 
-O segredo já está salvo, o banco já existe. Só isso:
+As duas dimensoes usam exclusivamente `CalculadorSla`: preventivo quando pendente nos ultimos 20%
+do intervalo entre criacao e prazo original (limite inclusivo); estouro quando `Violado` sem
+`MomentoEfetivo`. No vencimento exato ainda e preventivo. Resposta/resolucao ja realizadas, mesmo
+atrasadas, nao geram novas cobrancas. Resolvidos/fechados sao excluidos, espera pelo cliente nao
+suspende prazo, reabertura preserva o SLA original e dimensoes indeterminadas sao ignoradas
+individualmente. Mudancas na configuracao atual de SLA nao recalculam os prazos do alerta.
+
+Migration aditiva `AdicionarAlertasSla`: cria somente `alerta_sla` e `alerta_sla_entrega`, suas FKs,
+checks e indices; nao atualiza chamados, interacoes ou auditoria. A unicidade e por
+`(chamado_id, dimensao, nivel)` e por `(alerta_sla_id, destinatario_id, canal)`; nao inclui ciclo ou
+data da execucao. O registro do alerta original e imutavel. Cada destinatario ganha uma entrega
+`Painel` e outra `Email`, ambas inicialmente `Pendente`, sem envio. Destinatarios: agente atribuido
+e todos os usuarios com papel Supervisor (escopo global, pois nao ha hierarquia de supervisao).
+Supervisor atribuido nao duplica; sem agente, somente supervisores. Admin recebe apenas se atribuido;
+Cliente nunca recebe. Uma reexecucao ainda elegivel pode acrescentar entregas para novos destinatarios,
+sem reenviar aos anteriores. Sem destinatarios, o evento permanece registrado e pode ganhar entregas
+em uma avaliacao posterior ainda elegivel.
+
+Upserts em lote com `ON CONFLICT DO NOTHING`, na mesma transacao, protegem contra concorrencia e
+reinicios. Locks curtos nos chamados e verificacao de `AtualizadoEm`/agente/status impedem persistir
+uma avaliacao que ficou obsoleta antes da gravacao; ela sera revista na proxima varredura.
+Nao ha UPDATE nos chamados. Novos registros usam a convencao UTC em `timestamp` sem fuso do schema
+existente; SQL de reserva converte parametros explicitamente em UTC, independente do fuso da sessao.
+
+`ControleEntregasSlaService` prepara reservas por canal usando `FOR UPDATE SKIP LOCKED`, token novo
+por entrega/tentativa e validade (padrao 5 minutos). Incrementa tentativas atomicamente; reserva
+expirada pode ser retomada ate o limite (padrao 5). Confirmacao/falha exige token atual e reserva
+vigente; repetir o mesmo resultado e idempotente. Falhas ficam aguardando a proxima tentativa;
+nenhum endereco, mensagem, segredo ou erro externo e armazenado. Nao ha consumidor automatico.
+
+A etapa 2 revalida a dimensao com `CalculadorSla` na reserva e cancela entregas obsoletas ou sem
+destinatario responsavel. Ainda falta integrar os canais e tratar a janela envio externo/confirmacao
+com idempotencia do provedor; nao ha garantia de entrega externa exatamente uma vez.
+
+O `MigrateAsync` do startup foi removido de forma restrita nesta etapa: iniciar a API, inclusive
+em producao, nao aplica schema. O deploy precisa aplicar migrations explicitamente pelo procedimento
+autorizado existente. Nenhuma migration historica foi editada. O teste
+`StartupProducao_NaoAplicaMigrationsNemSeed` verifica startup real sobre banco descartavel vazio.
+
+Validacao RF09 e regressoes (somente PostgreSQL 17 descartavel da suite QA):
 
 ```powershell
-# Janela 1 — backend (mate instâncias velhas antes: elas seguram a porta e respondem com chave/token antigos)
-Get-Process -Name dotnet -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Set-Location -LiteralPath "<caminho>\src\backend"
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-$env:ASPNETCORE_URLS = "http://localhost:5177"
-Set-Location -LiteralPath "src\SupportAtos.Api\bin\Debug\net10.0"
-dotnet SupportAtos.Api.dll
-
-# Janela 2 — token novo (só se o de ontem expirou; padrão 60 min)
-Set-Location -LiteralPath "<caminho>\src\backend"
-.\scripts\mint-token.ps1 -Sub portal-agente -Email agente@atos.com -Name "Agente" -GrupoId grupo-1 -GrupoNome "Grupo Norte"
+dotnet test tests/SupportAtos.Qa.Tests --filter 'FullyQualifiedName~AlertasSlaTests|FullyQualifiedName~AuditoriaSlaTests|FullyQualifiedName~AuditoriaPersistenciaTests|FullyQualifiedName~ApuracaoSlaPersistenciaTests|FullyQualifiedName~SlaRf06Tests'
 ```
 
-### Se algo der errado (2 min)
+## API de automacao de SLA — RF09 / Issue #42, etapa 2
 
-- `/health` fora do ar ou com erro → o backend não está na 5177. Confira `http://localhost:5177/health` (tem que dar `Healthy`).
-- `401` no Swagger → token expirou (padrão 60 min, gere outro no passo 6) ou tem instância antiga rodando (mate os `dotnet` e suba de novo).
-- Backend nem sobe ("address already in use") → processo antigo segurando a porta; rode o `Stop-Process` da Janela 1 e tente de novo.
+Contrato publicado pelo Swagger da API e pelo controller `AutomacaoSlaController`. Todas as operacoes
+exigem `X-Api-Key` com escopo `automacao` (policy existente `Automacao`, autenticacao exclusivamente
+pelo esquema ApiKey). JWT comum, inclusive de Admin, nao substitui essa chave; chave de portal nao
+possui esse escopo. A chave bruta fica no cofre/credencial do consumidor; somente seu hash na API.
+Respostas nao sao cacheaveis. Nao habilitar logging de corpos/headers que exponha chaves ou tokens.
 
-## O banco em 30 segundos
-
-- **PostgreSQL**, acesso via EF Core. O SQL em `database/` é **legado** — a fonte oficial do schema são as **Migrations** (`src/SupportAtos.Infrastructure/Migrations`).
-- Tabelas principais: `grupo_empresa`, `usuario`, `chamado`, `interacao`, `anexo`, `sla_config`, `log_auditoria` (tudo em `snake_case`, enums como texto).
-- No primeiro login com JWT, a API **cria sozinha** o usuário e o grupo a partir das claims do token (provisionamento JIT). Não precisa cadastrar ninguém na mão.
-- Em `Development`, um seeder garante grupos de teste se a tabela estiver vazia.
-
-
-## Endpoints (dev)
-
-| Método | Rota | Quem pode |
+| Metodo/rota | Corpo | Retorno 200 |
 |---|---|---|
-| GET | `/health` | anônimo |
-| POST | `/api/usuarios` | JWT + `Admin` |
-| GET | `/api/usuarios/{id}` | JWT + `Admin,Supervisor,Agente` |
-| GET | `/api/usuarios?grupoEmpresaId=` | JWT + `Admin,Supervisor,Agente` |
-| POST | `/api/chamados` | JWT (policy `UsuarioPortal`) |
-| GET | `/api/chamados` | JWT (fila; cliente vê só o próprio grupo) |
-| GET | `/api/chamados/{codigo}` | JWT (cliente vê só públicas; equipe vê notas internas) |
-| POST | `/api/chamados/{codigo}/interacoes` | JWT (responder; `Publica` ou `NotaInterna`) |
-| PATCH | `/api/chamados/{codigo}/status` | JWT (cliente só reabre `Resolvido→Aberto`) |
-| PATCH | `/api/chamados/{codigo}/atribuir` | JWT + `Admin,Supervisor,Agente` (manual ou `automatico: true`) |
+| `POST /api/automacao/sla/avaliacoes` | `{ "depoisId": 0, "tamanho": 200 }` | `avaliados`, `proximoId`, `alertasCriados` |
+| `POST /api/automacao/sla/entregas/reservas` | `{ "canal": "Email", "limite": 100 }` | `entregas`, `processadas`, `canceladas` |
+| `POST /api/automacao/sla/entregas/resultados` | `{ "resultados": [{ "entregaId": "<uuid>", "tokenReserva": "<uuid>", "resultado": "Sucesso" }] }` | Lista de `entregaId`, `aceito`, `erro` por item |
 
-Respostas: `201` criou, `400` validação, `401` sem token, `403` sem papel, `404` não achou, `409` e-mail duplicado. Erros vêm em `ProblemDetails`.
+`tamanho`: 1–1000 (padrao 200); `depoisId` nao negativo. Cada chamada avalia um lote, sem agendamento.
+Continuar com `proximoId` ate `avaliados == 0`; reiniciar o cursor em zero na proxima varredura.
+Na reserva, `canal` e obrigatorio (`Painel`/`Email`), `limite`: 1–100 (padrao 100).
+O servidor fixa validade de cinco minutos, maximo de cinco tentativas e retry um minuto apos falha.
+O consumidor nao escolhe destinatarios, prazos, validade, tentativas ou estados internos; campos JSON
+desconhecidos sao rejeitados. Limite de corpo: 64 KiB; resultados: 1–100 itens.
 
-## Autenticação (resumo)
+Cada entrega contem `entregaId`, `tokenReserva`, `reservadaAte`, `destinatario` (`id`, `email` apenas
+para canal Email), `canal`, `codigoPublico`, `dimensao`, `nivel`, `prazo`, `assunto` e `mensagem`.
+O conteudo e gerado pelo servidor apenas com codigo, dimensao, nivel e prazo UTC; nao inclui titulo,
+descricao, notas internas, interacoes, dados do cliente ou credenciais. Painel nao recebe email.
+`entregaId` e estavel entre retries e pode ser utilizado como chave idempotente no futuro provedor.
 
-### Login manual validado pela API
+Reservar nao envia. A reserva e revalidacao usam uma transacao curta com snapshot consistente,
+leitura de evidencias/destinatarios em lote e `SKIP LOCKED`; conflitos de serializacao sao retomados
+ate cinco vezes. `PoliticaAlertaSla` e compartilhada entre geracao e revalidacao, sobre `CalculadorSla`.
+Preventivos ultrapassados, dimensoes concluidas/indeterminadas, chamados resolvidos/fechados e
+destinatarios sem responsabilidade atual recebem `Cancelada`, sem apagar o alerta historico.
+Tokens cancelados sao invalidados. Reabertura nao reinicia o SLA original e cancelamentos nao
+recriam a mesma ocorrencia. Uma reserva pode retornar menos itens que o limite, inclusive zero com
+`canceladas > 0`; isso nao prova que toda a fila foi drenada. Continuar enquanto `processadas > 0`.
 
-O painel só abre a sessão após `GET /api/usuarios/me` retornar 200. O endpoint usa o JWT RS256 e o provisionamento existente, retornando `usuarioId`, `nome`, `email`, `papel`, `grupoEmpresaId`, `grupoEmpresaNome`, `expiraEm` e `servidorEm` (horários UTC), com `Cache-Control: no-store`. Não retorna o token.
+Essa revalidacao atesta a elegibilidade no snapshot da reserva. Mudancas depois da resposta HTTP
+continuam possiveis: o futuro consumidor deve enviar prontamente dentro da validade e repetir a
+revalidacao ao retomar reservas expiradas, sem prometer atomicidade com um provedor externo.
 
-Uma identidade `Cliente` válida também pode consultar sua própria sessão; o painel interno aceita somente Agente, Supervisor e Admin. API key não substitui a identidade do usuário neste endpoint.
+Resultado permitido: `Sucesso` ou `Falha`. A resposta e independente por item: token incorreto,
+expirado, cancelado, identificador vazio/inexistente ou resultado ausente/enum numerico invalido nao impedem
+os demais. `erro`: `ResultadoInvalido` ou `ReservaInvalida`. Repetir o mesmo resultado/token e
+idempotente; resultado oposto e recusado. A confirmacao de sucesso informa o resultado do consumidor;
+a API nao realiza nem verifica um envio externo nesta etapa. Apos esgotar tentativas, a entrega deixa
+de ser reservavel automaticamente; a futura operacao de suporte deve inspecionar seu estado e historico.
 
-Token inválido, expirado ou com claims obrigatórias ausentes retorna 401. Falha de infraestrutura durante o provisionamento retorna erro de servidor, para não apresentar uma indisponibilidade como token inválido. As demais operações continuam validando JWT e permissões a cada requisição.
+Corpo estruturalmente invalido/fora dos limites: 400; autenticacao ausente/invalida/JWT isolado: 401;
+chave de outro escopo: 403; rate limit existente: 429. Erros de negocio individuais retornam 200 com
+`aceito: false`. Falha de infraestrutura retorna 500; resultados anteriores podem estar persistidos,
+e a repeticao do lote e segura pela idempotencia. Nao ha transacao unica envolvendo todos os resultados.
 
-Para conferir a configuração efetiva, incluindo as sobrescritas de User Secrets e ambiente, execute em `src/backend/`:
+Migration nova `PermitirCancelamentoEntregaSla` amplia apenas a constraint de status; nao altera
+migrations anteriores nem faz backfill. Aplicar explicitamente no deploy autorizado antes de habilitar
+a API nova; nao ha migracao automatica no startup e nenhum banco existente foi migrado nesta entrega.
+
+Testes HTTP reais via TestServer, com autenticacao e PostgreSQL 17 descartavel (sem envio externo):
 
 ```powershell
-dotnet run --project src/SupportAtos.Api -- --check-dev-auth
+dotnet test tests/SupportAtos.Qa.Tests --filter 'FullyQualifiedName~AutomacaoSlaApiTests|FullyQualifiedName~AlertasSlaTests|FullyQualifiedName~AuditoriaSlaTests|FullyQualifiedName~AuditoriaPersistenciaTests|FullyQualifiedName~ApuracaoSlaPersistenciaTests|FullyQualifiedName~SlaRf06Tests'
 ```
 
-O diagnóstico exige Development, não inicia o servidor nem acessa o banco e não imprime chaves, tokens ou senhas. Ele compara a chave pública efetiva com `tools/SupportAtos.TokenMinter/keys/dev-public.pem` e identifica a fonte de cada configuração. Se houver divergência, atualize o User Secrets e reinicie a API:
+## Central de notificacoes de SLA — RF09 / Issue #42, etapa 3
+
+As rotas abaixo exigem JWT de equipe (Agente, Supervisor ou Admin). A identidade vem de
+`ICurrentUser`, resolvida pela autenticacao; nao existe parametro para selecionar destinatario.
+Admin tambem consulta somente suas proprias notificacoes. Clientes e API keys nao acessam a central.
+Respostas usam `Cache-Control: no-store`; os DTOs nao incluem notas, descricao, email ou tokens.
+
+| Metodo/rota | Comportamento |
+|---|---|
+| `GET /api/notificacoes/sla?pagina=1&tamanho=20` | Pagina e contadores (`itens`, `pagina`, `tamanho`, `total`, `naoLidas`) no mesmo snapshot |
+| `GET /api/notificacoes/sla/nao-lidas/contagem` | Contador global do usuario, independente da pagina |
+| `PUT /api/notificacoes/sla/{id}/leitura` | Leitura idempotente; 204 ou 404 para ID inexistente, alheio ou de email |
+| `PUT /api/notificacoes/sla/leituras` | Marca todas as notificacoes do proprio usuario existentes ate o inicio da operacao; 204 |
+
+Pagina: 1–10000; tamanho: 1–100 (padrao 20). Ordenacao: criacao decrescente, com ID como desempate.
+Parametros invalidos retornam 400; JWT ausente/invalido ou API key isolada: 401; cliente SSO: 403.
+O JWT interno continua verificando papel/credencial atuais no banco, inclusive revogacao de permissao.
+
+A central projeta somente entregas do canal `Painel`. O campo novo `lida_em` registra a leitura;
+GET nao marca nada, e os PUTs nao alteram status de envio, tentativas, reserva ou qualquer entrega
+do canal Email. Leituras concorrentes preservam o primeiro instante. Nao existe nova apuracao de SLA.
+Chamados resolvidos, fechados ou reabertos continuam no historico; cancelamentos tambem ficam
+acessiveis e identificados. Registros historicos ainda nao lidos contam no contador, ate leitura explicita.
+
+Migration aditiva `AdicionarLeituraNotificacaoSla`: coluna nullable `lida_em` e indices para paginacao e
+nao lidas. Preserva registros e migrations anteriores; aplicar explicitamente no deploy autorizado.
+Nenhuma migration foi aplicada em banco existente durante a implementacao.
+
+O React substitui as notificacoes locais pelo sino com contador, lista paginada, proximidade/estouro,
+dimensao de resposta/resolucao, prazo, data de registro e acesso ao chamado. Ler uma notificacao
+ou marcar todas exige confirmacao da API; abrir o sino nao marca automaticamente.
+Polling: 60 segundos, somente com pagina visivel, usando `usePeriodicRevalidation`.
+AbortController, sequencia, epoch de autenticacao, versao do token e remount por usuario/papel
+impedem atualizacoes obsoletas e dados da sessao anterior. Polling anterior a uma leitura nao restaura
+o contador antigo. A central fica oculta para clientes, sem realizar consultas internas.
+
+Testes especificos: `NotificacoesSlaApiTests` em PostgreSQL 17 descartavel; no frontend,
+`SlaNotifications.test.tsx` e testes do cliente HTTP. As suites anteriores de RF07/RF09/AUD/RF06
+permanecem na regressao. Integracao n8n e envio real de email continuam fora desta etapa.
+
+## Workflow n8n de e-mail — RF09 / Issue #42, etapa 4
+
+Workflow importável, gerador, validações e guia operacional em
+[`integrations/n8n`](../../integrations/n8n/README.md). O artefato fica desativado e sem credenciais;
+agenda de um minuto, paginação de avaliações, reserva Email unitária e confirmação individual.
+Nenhum cálculo de SLA ou escolha de destinatários ocorre no n8n. O guia documenta configuração
+segura, concorrência, recuperação de falhas e limitações de idempotência SMTP. Não há envio real,
+alteração de Production, configuração automática de n8n ou migrations nesta etapa.
+
+## Workflow n8n de e-mail — RF09 / Issue #42, etapa 4
+
+O [workflow importável e guia operacional](../../integrations/n8n/README.md) utilizam os endpoints
+existentes de avaliação, reserva Email e confirmação individual. Agendamento configurado para um minuto,
+com workflow desativado até configurar credenciais e homologar. Não recalcula SLA nem escolhe destinatários.
+O diretório contém gerador determinístico, testes estáticos e execução no n8n real em container sem rede
+externa, com API simulada e SMTP de captura. A entrega não publica workflow ou altera Production.
+SMTP possui janela de resultado incerto entre envio e confirmação; consultar as limitações e o procedimento
+de recuperação antes de habilitar destinatários reais. Nenhum banco existente precisa ser migrado nesta etapa.
+
+## Configuração administrativa de SLA — RF07 / UC07a
+
+Configuração administrativa de SLA (RF07 / UC07a): página `/sla` para Admin,
+operações JWT em `/api/sla-categorias/configuracoes`, auditoria transacional e
+migration aditiva `ConfiguracaoAdministrativaSla`. Consulte o
+[contrato, decisões de domínio, arquivos e validações](../../docs/rf07-uc07a-configuracao-sla.md).
+A migration deve ser aplicada explicitamente no deploy autorizado.
+
+## Testes sem banco
 
 ```powershell
-$pem = Get-Content -LiteralPath "tools/SupportAtos.TokenMinter/keys/dev-public.pem" -Raw
-dotnet user-secrets set "Sso:PublicKeyPem" $pem --project src/SupportAtos.Api
-```
-
-O emissor não sobrescreve mais um par existente com `generate`. Rotação exige `generate --overwrite`, atualização da chave pública da API e reinício; tokens assinados pelo par anterior deixam de ser aceitos quando a API passa a confiar no novo par.
-
-Testes do pipeline JWT e deste contrato, com provisionamento substituído e sem PostgreSQL:
-
-```powershell
-dotnet test tests/SupportAtos.Integration.Tests --filter FullyQualifiedName~SessaoApiTests
-```
-
-Esses testes não substituem os testes existentes do provisionamento real com PostgreSQL.
-
-- **JWT RS256 do portal** (`Authorization: Bearer <token>`): valida assinatura + `iss` + `aud` + validade. É o que o Swagger usa.
-- **API Key** (`X-Api-Key`): só para máquina-a-máquina (ex.: n8n). Não abre rotas de usuário.
-- Token de dev: `.\scripts\mint-token.ps1` (usa a chave privada local em `tools/.../keys/`, que **nunca** vai para o git).
-
-## Estrutura de pastas
-
-```
-SupportAtos.slnx
-├── src/
-│   ├── SupportAtos.Domain/           # Regras puras, entidades, enums. Não depende de nada.
-│   ├── SupportAtos.Application/      # Casos de uso, DTOs, contratos (Ports). Depende só de Domain.
-│   ├── SupportAtos.Infrastructure/   # EF Core, Migrations, repositórios. Depende de Application + Domain.
-│   └── SupportAtos.Api/              # Controllers, DI, Swagger, middlewares. Só orquestra.
-│       ├── Controllers/              # ChamadosController, UsuariosController
-│       ├── Authentication/           # JWT RS256 + API key, leitura de claims, provisioning
-│       └── Middleware/               # Traduz exceções para ProblemDetails
-├── tools/SupportAtos.TokenMinter/    # Gera keypair e emite/verifica JWT de dev
-├── scripts/mint-token.ps1            # Atalho para gerar token e copiar (Ctrl+V)
-└── tests/                            # Application.Tests (unidade, sem banco) + Integration.Tests (precisa do Postgres)
-```
-
-Regra de ouro da Clean Architecture aqui: Controller **nunca** fala com o banco direto — ele chama um caso de uso, que chama um repositório.
-
-## Segredos (leia antes do primeiro commit)
-
-- **Nunca commitar:** senhas, API keys, connection strings reais, `keys/dev-private.pem`. Tudo já está no `.gitignore`.
-- Dev → User Secrets. Outros ambientes → variáveis de ambiente (`ConnectionStrings__DefaultConnection`, `Sso__ApiKey`).
-- Testes de integração usam o Postgres do Docker (`5433`) ou `SUPPORTATOS_TEST_CONNECTION`.
-
-## Comandos úteis
-
-```bash
-# Nova migration (depois de mexer em entidade/mapeamento)
-dotnet ef migrations add NomeDaMigration --project src/SupportAtos.Infrastructure --startup-project src/SupportAtos.Api
-
-# Aplicar migrations
-dotnet ef database update --project src/SupportAtos.Infrastructure --startup-project src/SupportAtos.Api
-
-# Build + testes rápidos (sem banco)
 dotnet build SupportAtos.slnx
 dotnet test tests/SupportAtos.Application.Tests
-
-# Testes de integração (precisa do Postgres na 5433)
-dotnet test
+dotnet test tests/SupportAtos.Integration.Tests --filter FullyQualifiedName~DesignTimeConfigurationTests
 ```
+
+A suíte completa de integração acessa PostgreSQL/grava dados: usar banco descartável explícito. A [suíte QA](tests/SupportAtos.Qa.Tests/README.md) usa isolamento Docker próprio e recusa overrides de conexão.
+
+Senhas, connection strings reais, API keys, chaves privadas e certificados ficam fora do Git. Não regenerar chaves/certificados na rotina. Ver também [auditoria de autenticação](../../docs/auditoria-autenticacao-backend.md) e [API](../../docs/api.md); relatos anteriores podem descrever configurações históricas.

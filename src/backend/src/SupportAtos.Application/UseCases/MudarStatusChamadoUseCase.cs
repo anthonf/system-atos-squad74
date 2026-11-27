@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -30,16 +31,14 @@ public class MudarStatusChamadoUseCase
     public async Task<ChamadoDto> Handle(string codigoPublico, MudarStatusInput input, CancellationToken cancellationToken = default)
     {
         var usuarioAtual = _currentUser.UsuarioAtual;
+        await using var atualizacao = await _chamadoRepository.BloquearAtualizacaoAsync(codigoPublico, cancellationToken);
         var chamado = await _chamadoRepository.GetByCodigoPublicoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuarioAtual, codigoPublico);
+
         if (usuarioAtual.Papel == PapelUsuario.Cliente)
         {
-            if (chamado.GrupoEmpresaId != usuarioAtual.GrupoEmpresaIdInterno)
-            {
-                throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-            }
-
             // Cliente só pode reabrir um resolvido; demais transições são da equipe.
             var reabertura = chamado.Status == StatusChamado.Resolvido && input.NovoStatus == StatusChamado.Aberto;
             if (!reabertura)
@@ -48,8 +47,9 @@ public class MudarStatusChamadoUseCase
             }
         }
 
-        chamado.MudarStatus(input.NovoStatus, DateTime.UtcNow);
+        chamado.MudarStatus(input.NovoStatus, DateTime.UtcNow, usuarioAtual.UsuarioIdInterno);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await atualizacao.ConfirmarAsync(cancellationToken);
 
         var evento = chamado.Status switch
         {

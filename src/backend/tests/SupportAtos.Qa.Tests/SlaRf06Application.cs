@@ -49,7 +49,7 @@ public sealed class SlaRf06Handler(string expectedKey) : HttpMessageHandler
     }
 }
 
-public sealed class SlaRf06Application(string connection) : WebApplicationFactory<Program>
+public sealed class SlaRf06Application(string connection, string environment = "Testing", TimeProvider? relogio = null) : WebApplicationFactory<Program>
 {
     public const string Destination = "https://sla-rf06.example.invalid/events";
     private const string Issuer = "sla-rf06-qa";
@@ -57,16 +57,19 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly string _portalKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private readonly string _webhookKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private readonly string _automacaoKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public SlaRf06Handler Capture { get; private set; } = null!;
     public QaDatabaseErrors Errors { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
+        // O teste de startup Production também precisa satisfazer a configuração de anexos.
+        builder.UseSetting("Anexos:DiretorioRaiz", Path.Combine(Path.GetTempPath(), "supportatos-qa-sla-anexos"));
         builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
         builder.UseSetting("ApiKeys:Portal:PrimaryHash", ApiKeyHasher.Hash(_portalKey));
         builder.UseSetting("ApiKeys:Portal:SecondaryHash", "");
-        builder.UseSetting("ApiKeys:Automacao:PrimaryHash", ApiKeyHasher.Hash(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))));
+        builder.UseSetting("ApiKeys:Automacao:PrimaryHash", ApiKeyHasher.Hash(_automacaoKey));
         builder.UseSetting("ApiKeys:Automacao:SecondaryHash", "");
         builder.UseSetting("Sso:Issuer", Issuer);
         builder.UseSetting("Sso:Audience", Audience);
@@ -79,6 +82,7 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
         builder.ConfigureLogging(logging => { logging.ClearProviders(); logging.AddProvider(Errors); });
         builder.ConfigureServices(services =>
         {
+            if (relogio is not null) services.AddSingleton<TimeProvider>(relogio);
             Capture = new SlaRf06Handler(_webhookKey);
             // Abrange todos os clientes da factory, inclusive o cliente nomeado "webhooks".
             // Substitui apenas o transporte: mantém HttpClient, serialização e dispatcher reais.
@@ -87,20 +91,32 @@ public sealed class SlaRf06Application(string connection) : WebApplicationFactor
         });
     }
 
-    public void Authenticate(HttpRequestMessage request, bool agent)
+    public void AuthenticateAutomation(HttpRequestMessage request) => request.Headers.Add("X-Api-Key", _automacaoKey);
+
+    public void AuthenticateInterno(HttpRequestMessage request, int usuarioId, PapelUsuario papel)
+    {
+        var now = DateTime.UtcNow;
+        var token = new JwtSecurityToken(Issuer, Audience, [
+            new Claim("sub", usuarioId.ToString()), new Claim("name", "Equipe QA"),
+            new Claim("email", "equipe@qa.example.invalid"), new Claim("role", papel.ToString()), new Claim("tipo", "interno")
+        ], now.AddSeconds(-5), now.AddMinutes(5), new SigningCredentials(new RsaSecurityKey(_rsa), SecurityAlgorithms.RsaSha256));
+        lock (_rsa) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+    }
+
+    public void Authenticate(HttpRequestMessage request, bool agent, PapelUsuario papel = PapelUsuario.Agente)
     {
         if (!agent) { request.Headers.Add("X-Api-Key", _portalKey); return; }
         var now = DateTime.UtcNow;
         var token = new JwtSecurityToken(Issuer, Audience, [
             new Claim("sub", "62001"), new Claim("name", "Agente QA SLA"),
             new Claim("email", "agente-sla@qa.example.invalid"), new Claim("grupo_empresa_id", "72001"),
-            new Claim("grupo_empresa_nome", "Equipe QA SLA"), new Claim("role", "Agente")
+            new Claim("grupo_empresa_nome", "Equipe QA SLA"), new Claim("role", papel.ToString())
         ], now.AddSeconds(-5), now.AddMinutes(5),
             new SigningCredentials(new RsaSecurityKey(_rsa), SecurityAlgorithms.RsaSha256));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
     }
 
-    public string Sanitize(string text) => text.Replace(_portalKey, "[SEGREDO]").Replace(_webhookKey, "[SEGREDO]");
+    public string Sanitize(string text) => text.Replace(_portalKey, "[SEGREDO]").Replace(_webhookKey, "[SEGREDO]").Replace(_automacaoKey, "[SEGREDO]");
 
     protected override void Dispose(bool disposing)
     {
@@ -129,6 +145,12 @@ public sealed class SlaRf06Case(QaPostgres postgres)
             await db.Database.MigrateAsync();
             if (!(await db.Database.GetAppliedMigrationsAsync()).Any()) throw new InvalidOperationException("Migrations não aplicadas.");
             db.SlaCategorias.Add(SlaCategoria.Criar("QA-SLA", "Integração", Prioridade.Alta, 60, 480));
+            // O agente 62001 é o responsável usado nos cenários HTTP. Pré-provisioná-lo
+            // permite atribuir os chamados sem depender da ordem das requisições.
+            var agenteQa = Usuario.Criar("Agente QA SLA", "agente-sla@qa.example.invalid", null, PapelUsuario.Agente);
+            agenteQa.AtribuirCodigoExterno("62001");
+            agenteQa.DefinirIdPortal(62001);
+            db.Usuarios.Add(agenteQa);
             await db.SaveChangesAsync();
         }
         Application = new SlaRf06Application(Connection);
@@ -139,13 +161,40 @@ public sealed class SlaRf06Case(QaPostgres postgres)
             throw new InvalidOperationException("Host não está usando o banco exclusivo.");
     }
 
-    public Task<(int Status, JsonElement Body)> Open(string category = "Integração") => Send(HttpMethod.Post, "/api/chamados", new
+    public async Task<(int Status, JsonElement Body)> Open(string category = "Integração")
     {
-        usuario = new { id = 61001, nome = "Cliente QA SLA", email = "cliente-sla@qa.example.invalid" },
-        grupoEmpresa = new { id = 71001, nome = "Grupo QA SLA" },
-        produto = "QA-SLA", categoria = category, titulo = "Integração SLA RF06",
-        descricao = "Descrição sintética", mensagemInicial = "Mensagem sintética"
-    });
+        var resposta = await Send(HttpMethod.Post, "/api/chamados", new
+        {
+            usuario = new { id = 61001, nome = "Cliente QA SLA", email = "cliente-sla@qa.example.invalid" },
+            grupoEmpresa = new { id = 71001, nome = "Grupo QA SLA" },
+            produto = "QA-SLA", categoria = category, titulo = "Integração SLA RF06",
+            descricao = "Descrição sintética", mensagemInicial = "Mensagem sintética"
+        });
+
+        if (resposta.Status == 201)
+        {
+            await AtribuirAoAgenteAsync(resposta.Body.GetProperty("codigoPublico").GetString()!);
+        }
+
+        return resposta;
+    }
+
+    /// <summary>
+    /// Pré-condição dos cenários de equipe: o agente 62001 é o responsável pelo chamado.
+    /// A atribuição é feita direto no banco descartável para não gerar webhook/auditoria
+    /// extras que alterariam as evidências dos cenários.
+    /// </summary>
+    public async Task AtribuirAoAgenteAsync(string codigoPublico)
+    {
+        await using var conexao = new NpgsqlConnection(Connection);
+        await conexao.OpenAsync();
+        await using var comando = new NpgsqlCommand(
+            "UPDATE chamado SET agente_id = (SELECT id FROM usuario WHERE codigo_externo = '62001') WHERE codigo_publico = @codigo",
+            conexao);
+        comando.Parameters.AddWithValue("codigo", codigoPublico);
+        var linhas = await comando.ExecuteNonQueryAsync();
+        if (linhas != 1) throw new InvalidOperationException("Chamado de QA não encontrado para atribuição.");
+    }
 
     public Task<(int Status, JsonElement Body)> Status(string code, string status) =>
         Send(HttpMethod.Patch, $"/api/chamados/{code}/status", new { novoStatus = status }, agent: true);

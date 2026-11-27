@@ -29,6 +29,8 @@ public class FakeUsuarioRepository : IUsuarioRepository
     public Task<bool> EmailExisteAsync(string email, CancellationToken cancellationToken = default)
         => Task.FromResult(_usuarios.Any(u => u.Email == email));
 
+    public Task<IReadOnlyList<Usuario>> ListarFuncionariosAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Usuario>>(_usuarios.Where(u => u.Papel is PapelUsuario.Admin or PapelUsuario.Supervisor or PapelUsuario.Agente).OrderBy(u => u.Nome).ThenBy(u => u.Id).ToList());
+
     public Task<IReadOnlyList<Usuario>> ListarAgentesAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Usuario>>(_usuarios
             .Where(u => u.Papel is PapelUsuario.Agente or PapelUsuario.Supervisor or PapelUsuario.Admin)
@@ -43,6 +45,33 @@ public class FakeUsuarioRepository : IUsuarioRepository
         }
 
         _usuarios.Add(usuario);
+        return Task.CompletedTask;
+    }
+
+    public Task IncrementarTentativasFalhasAsync(int usuarioId, CancellationToken cancellationToken = default)
+    {
+        var usuario = _usuarios.FirstOrDefault(u => u.Id == usuarioId);
+        if (usuario is not null && usuario.Credencial is not null)
+        {
+            usuario.Credencial.RegistrarFalha();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task IncrementarTentativasEFalharSeLimiteAsync(int usuarioId, int maxTentativas, int bloqueioMinutos, CancellationToken cancellationToken = default)
+    {
+        var usuario = _usuarios.FirstOrDefault(u => u.Id == usuarioId);
+        if (usuario is not null && usuario.Credencial is not null)
+        {
+            usuario.Credencial.RegistrarFalha();
+
+            if (usuario.Credencial.TentativasFalhas >= maxTentativas)
+            {
+                usuario.Credencial.Bloquear(DateTime.UtcNow.AddMinutes(bloqueioMinutos));
+            }
+        }
+
         return Task.CompletedTask;
     }
 }
@@ -110,10 +139,25 @@ public class FakeSlaCategoriaRepository : ISlaCategoriaRepository
 
     public Task<SlaCategoria?> GetByProdutoECategoriaAsync(string produto, string categoria, CancellationToken cancellationToken = default)
         => Task.FromResult(_slas.FirstOrDefault(s => s.Produto == produto && s.Categoria == categoria));
+
+    public Task<IReadOnlyList<SlaCategoria>> ListarAtivasAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<SlaCategoria>>(_slas.Where(s => s.Ativo).ToList());
 }
 
 public class FakeChamadoRepository : IChamadoRepository
 {
+    public Task<IAtualizacaoChamado> BloquearAtualizacaoAsync(string codigoPublico, CancellationToken cancellationToken = default)
+        => Task.FromResult<IAtualizacaoChamado>(new AtualizacaoFake());
+    private sealed class AtualizacaoFake : IAtualizacaoChamado
+    {
+        public Task ConfirmarAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+    public Task<IReadOnlyDictionary<int, DTOs.EvidenciasSla>> ObterEvidenciasSlaAsync(
+        IReadOnlyCollection<int> chamadoIds, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<int, DTOs.EvidenciasSla>>(_chamados.Where(c => chamadoIds.Contains(c.Id))
+            .ToDictionary(c => c.Id, DTOs.EvidenciasSla.DeChamado));
+
     private readonly List<Chamado> _chamados = new();
 
     public IReadOnlyList<Chamado> Chamados => _chamados;
@@ -178,10 +222,110 @@ public class FakeChamadoRepository : IChamadoRepository
     }
 }
 
-public class FakeUnitOfWork : IUnitOfWork
+public class FakeArmazenamentoArquivos : IArmazenamentoArquivos
 {
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(1);
+    private readonly Dictionary<string, byte[]> _arquivos = new();
+
+    public IReadOnlyDictionary<string, byte[]> Arquivos => _arquivos;
+
+    public Task SalvarAsync(Stream conteudo, string chave, CancellationToken cancellationToken = default)
+    {
+        using var copia = new MemoryStream();
+        conteudo.CopyTo(copia);
+        _arquivos[chave] = copia.ToArray();
+        return Task.CompletedTask;
+    }
+
+    public Task<Stream> AbrirLeituraAsync(string chave, CancellationToken cancellationToken = default)
+        => Task.FromResult<Stream>(new MemoryStream(_arquivos[chave]));
+
+    public Task ExcluirAsync(string chave, CancellationToken cancellationToken = default)
+    {
+        _arquivos.Remove(chave);
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeAnexoRepository : IAnexoRepository
+{
+    private readonly List<Anexo> _anexos = new();
+
+    public IReadOnlyList<Anexo> Anexos => _anexos;
+
+    public Task AddEmLoteAsync(IEnumerable<Anexo> anexos, CancellationToken cancellationToken = default)
+    {
+        foreach (var anexo in anexos)
+        {
+            if (anexo.Id == 0)
+            {
+                anexo.SetIdForTest(_anexos.Count + 1);
+            }
+
+            _anexos.Add(anexo);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<Anexo?> ObterAsync(int id, int chamadoId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_anexos.FirstOrDefault(a => a.Id == id && a.ChamadoId == chamadoId));
+
+    public Task<int> ContarPorChamadoAsync(int chamadoId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_anexos.Count(a => a.ChamadoId == chamadoId));
+
+    public Task<long> SomarBytesPorChamadoAsync(int chamadoId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_anexos.Where(a => a.ChamadoId == chamadoId).Sum(a => (long)a.TamanhoBytes));
+}
+
+public class FakeLogAuditoriaRepository : ILogAuditoriaRepository
+{
+    private readonly List<LogAuditoria> _logs = new();
+
+    public IReadOnlyList<LogAuditoria> Logs => _logs;
+
+    public Task AddAsync(LogAuditoria log, CancellationToken cancellationToken = default)
+    {
+        if (log.Id == 0)
+        {
+            log.SetIdForTest(_logs.Count + 1);
+        }
+
+        _logs.Add(log);
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeAntivirusScanner : IAntivirusScanner
+{
+    private readonly Func<Stream, CancellationToken, Task>? _acao;
+
+    public FakeAntivirusScanner(Func<Stream, CancellationToken, Task>? acao = null)
+    {
+        _acao = acao;
+    }
+
+    public int Chamadas { get; private set; }
+
+    public Task EscanearAsync(Stream conteudo, CancellationToken cancellationToken = default)
+    {
+        Chamadas++;
+        return _acao?.Invoke(conteudo, cancellationToken) ?? Task.CompletedTask;
+    }
+}
+
+public class FakeAnexosUnitOfWork : IUnitOfWork
+{
+    public Func<CancellationToken, Task>? AoSalvar { get; set; }
+
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        if (AoSalvar is not null)
+        {
+            await AoSalvar(cancellationToken);
+        }
+
+        return 1;
+    }
 }
 
 public class FakeCurrentUser : ICurrentUser
@@ -217,4 +361,17 @@ public static class TestExtensions
     {
         typeof(T).GetProperty(propertyName)!.SetValue(entity, value);
     }
+}
+
+public sealed class FakeDistribuicaoRepository(IChamadoRepository chamados) : IDistribuicaoRepository
+{
+    public async Task<Chamado?> ExecutarAsync(string codigo, Func<Chamado, Task> aplicar, CancellationToken ct)
+    {
+        var c = await chamados.GetByCodigoPublicoAsync(codigo, ct);
+        if (c is not null) await aplicar(c);
+        return c;
+    }
+    public Task<IReadOnlyList<string>> PendentesAsync(int depoisId, int tamanho, CancellationToken ct) => throw new NotSupportedException();
+    public Task<IReadOnlyList<int>> EspecialidadesAsync(int usuarioId, CancellationToken ct) => throw new NotSupportedException();
+    public Task ConfigurarEspecialidadesAsync(int usuarioId, IReadOnlyCollection<int> categorias, CancellationToken ct) => throw new NotSupportedException();
 }

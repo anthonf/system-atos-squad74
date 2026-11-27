@@ -22,6 +22,49 @@ namespace SupportAtos.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SupportAtos.Domain.Entities.AlertaSla", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AvaliadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("avaliado_em");
+
+                    b.Property<int>("ChamadoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("chamado_id");
+
+                    b.Property<string>("Dimensao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("dimensao");
+
+                    b.Property<string>("Nivel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("nivel");
+
+                    b.Property<DateTime>("Prazo")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("prazo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChamadoId", "Dimensao", "Nivel")
+                        .IsUnique();
+
+                    b.ToTable("alerta_sla", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_alerta_sla_dimensao", "dimensao IN ('Resposta', 'Resolucao')");
+
+                            t.HasCheckConstraint("ck_alerta_sla_nivel", "nivel IN ('Preventivo', 'Estouro')");
+                        });
+                });
+
             modelBuilder.Entity("SupportAtos.Domain.Entities.Anexo", b =>
                 {
                     b.Property<int>("Id")
@@ -31,9 +74,18 @@ namespace SupportAtos.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CaminhoArmazenamento")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("caminho");
+
                     b.Property<int>("ChamadoId")
                         .HasColumnType("integer")
                         .HasColumnName("chamado_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("criado_em");
 
                     b.Property<int?>("InteracaoId")
                         .HasColumnType("integer")
@@ -44,18 +96,19 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("nome_arquivo");
 
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("sha256");
+
                     b.Property<int>("TamanhoBytes")
                         .HasColumnType("integer")
                         .HasColumnName("tamanho_bytes");
 
                     b.Property<string>("TipoMime")
+                        .IsRequired()
                         .HasColumnType("varchar(100)")
                         .HasColumnName("tipo_mime");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasColumnType("varchar(500)")
-                        .HasColumnName("caminho");
 
                     b.HasKey("Id");
 
@@ -64,6 +117,24 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasIndex("InteracaoId");
 
                     b.ToTable("anexo", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.AutenticacaoBootstrap", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ExecutadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("executado_em");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("autenticacao_bootstrap", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bootstrap_unico", "id = 1");
+                        });
                 });
 
             modelBuilder.Entity("SupportAtos.Domain.Entities.Chamado", b =>
@@ -113,6 +184,12 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.Property<int>("GrupoEmpresaId")
                         .HasColumnType("integer")
                         .HasColumnName("grupo_empresa_id");
+
+                    b.Property<bool>("HistoricoSlaCompleto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("historico_sla_completo");
 
                     b.Property<string>("Prioridade")
                         .IsRequired()
@@ -170,6 +247,87 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasIndex("Produto", "Categoria", "Status", "GrupoEmpresaId", "CriadoEm");
 
                     b.ToTable("chamado", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.EntregaAlertaSla", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AlertaSlaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alerta_sla_id");
+
+                    b.Property<string>("Canal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("DestinatarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("destinatario_id");
+
+                    b.Property<DateTime?>("EnviadaEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("enviada_em");
+
+                    b.Property<DateTime?>("LidaEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("lida_em");
+
+                    b.Property<DateTime?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("proxima_tentativa_em");
+
+                    b.Property<DateTime?>("ReservadaAte")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("reservada_ate");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("tentativas");
+
+                    b.Property<Guid?>("TokenReserva")
+                        .HasColumnType("uuid")
+                        .HasColumnName("token_reserva");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DestinatarioId");
+
+                    b.HasIndex("AlertaSlaId", "DestinatarioId", "Canal")
+                        .IsUnique();
+
+                    b.HasIndex("Canal", "Status", "ProximaTentativaEm", "ReservadaAte");
+
+                    b.HasIndex("DestinatarioId", "Canal", "CriadoEm", "Id")
+                        .IsDescending(false, false, true, true);
+
+                    b.HasIndex(new[] { "DestinatarioId" }, "IX_entrega_sla_painel_nao_lida")
+                        .HasFilter("canal = 'Painel' AND lida_em IS NULL");
+
+                    b.ToTable("alerta_sla_entrega", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_entrega_sla_canal", "canal IN ('Painel', 'Email')");
+
+                            t.HasCheckConstraint("ck_entrega_sla_reserva", "status <> 'Reservada' OR (token_reserva IS NOT NULL AND reservada_ate IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_entrega_sla_status", "status IN ('Pendente', 'Reservada', 'Enviada', 'Falha', 'Cancelada')");
+
+                            t.HasCheckConstraint("ck_entrega_sla_tentativas", "tentativas >= 0");
+                        });
                 });
 
             modelBuilder.Entity("SupportAtos.Domain.Entities.GrupoEmpresa", b =>
@@ -237,6 +395,10 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("mensagem");
 
+                    b.Property<bool?>("RespostaPublicaEquipeSla")
+                        .HasColumnType("boolean")
+                        .HasColumnName("resposta_publica_equipe_sla");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasColumnType("varchar(20)")
@@ -273,13 +435,17 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("varchar(100)")
                         .HasColumnName("campo_alterado");
 
-                    b.Property<int>("ChamadoId")
+                    b.Property<int?>("ChamadoId")
                         .HasColumnType("integer")
                         .HasColumnName("chamado_id");
 
                     b.Property<DateTime>("Data")
                         .HasColumnType("timestamp")
                         .HasColumnName("criado_em");
+
+                    b.Property<int?>("SlaCategoriaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_config_id");
 
                     b.Property<int?>("UsuarioId")
                         .HasColumnType("integer")
@@ -298,6 +464,8 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasIndex("ChamadoId");
 
                     b.HasIndex("Data");
+
+                    b.HasIndex("SlaCategoriaId");
 
                     b.HasIndex("UsuarioId");
 
@@ -335,6 +503,60 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("provisionamento_audit", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.SessaoAutenticacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("EnderecoIp")
+                        .HasColumnType("varchar(45)")
+                        .HasColumnName("endereco_ip");
+
+                    b.Property<DateTime>("RefreshTokenExpiracao")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("refresh_token_expiracao");
+
+                    b.Property<string>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("refresh_token_hash");
+
+                    b.Property<DateTime?>("RevogadoEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("revogado_em");
+
+                    b.Property<string>("SubstituidoPorRefreshTokenHash")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("substituido_por_refresh_token_hash");
+
+                    b.Property<string>("UserAgent")
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RefreshTokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("RevogadoEm");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("sessao_autenticacao", (string)null);
                 });
 
             modelBuilder.Entity("SupportAtos.Domain.Entities.SlaCategoria", b =>
@@ -375,6 +597,13 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("tempo_resposta_min");
 
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("versao");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Produto", "Categoria", "Prioridade")
@@ -409,7 +638,7 @@ namespace SupportAtos.Infrastructure.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("email");
 
-                    b.Property<int>("GrupoEmpresaId")
+                    b.Property<int?>("GrupoEmpresaId")
                         .HasColumnType("integer")
                         .HasColumnName("grupo_empresa_id");
 
@@ -434,6 +663,98 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasIndex("GrupoEmpresaId");
 
                     b.ToTable("usuario", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioCredencial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AtivacaoConsumidaEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("ativacao_consumida_em");
+
+                    b.Property<bool>("Ativo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime?>("BloqueadoAte")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("bloqueado_ate");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("data_criacao");
+
+                    b.Property<DateTime?>("DataUltimaAlteracao")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("data_ultima_alteracao");
+
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("senha_hash");
+
+                    b.Property<int>("TentativasFalhas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas_falhas");
+
+                    b.Property<DateTime?>("TokenAtivacaoExpiraEm")
+                        .HasColumnType("timestamp")
+                        .HasColumnName("token_ativacao_expira_em");
+
+                    b.Property<string>("TokenAtivacaoHash")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("token_ativacao_hash");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenAtivacaoHash")
+                        .IsUnique()
+                        .HasFilter("token_ativacao_hash IS NOT NULL");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("usuario_credencial", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioEspecialidade", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<int>("SlaCategoriaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("sla_config_id");
+
+                    b.HasKey("UsuarioId", "SlaCategoriaId");
+
+                    b.HasIndex("SlaCategoriaId");
+
+                    b.ToTable("usuario_especialidade", (string)null);
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.AlertaSla", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.Chamado", null)
+                        .WithMany()
+                        .HasForeignKey("ChamadoId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SupportAtos.Domain.Entities.Anexo", b =>
@@ -488,6 +809,21 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("SupportAtos.Domain.Entities.EntregaAlertaSla", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.AlertaSla", null)
+                        .WithMany("Entregas")
+                        .HasForeignKey("AlertaSlaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SupportAtos.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("DestinatarioId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SupportAtos.Domain.Entities.GrupoEmpresa", b =>
                 {
                     b.HasOne("SupportAtos.Domain.Entities.GrupoEmpresa", "GrupoPai")
@@ -522,8 +858,12 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasOne("SupportAtos.Domain.Entities.Chamado", "Chamado")
                         .WithMany("LogsAuditoria")
                         .HasForeignKey("ChamadoId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SupportAtos.Domain.Entities.SlaCategoria", "SlaCategoria")
+                        .WithMany()
+                        .HasForeignKey("SlaCategoriaId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SupportAtos.Domain.Entities.Usuario", "Usuario")
                         .WithMany("LogsAuditoria")
@@ -531,6 +871,19 @@ namespace SupportAtos.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Chamado");
+
+                    b.Navigation("SlaCategoria");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.SessaoAutenticacao", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("SessoesAutenticacao")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Usuario");
                 });
@@ -540,10 +893,40 @@ namespace SupportAtos.Infrastructure.Migrations
                     b.HasOne("SupportAtos.Domain.Entities.GrupoEmpresa", "GrupoEmpresa")
                         .WithMany("Usuarios")
                         .HasForeignKey("GrupoEmpresaId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("GrupoEmpresa");
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioCredencial", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.Usuario", "Usuario")
+                        .WithOne("Credencial")
+                        .HasForeignKey("SupportAtos.Domain.Entities.UsuarioCredencial", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.UsuarioEspecialidade", b =>
+                {
+                    b.HasOne("SupportAtos.Domain.Entities.SlaCategoria", null)
+                        .WithMany()
+                        .HasForeignKey("SlaCategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupportAtos.Domain.Entities.Usuario", null)
+                        .WithMany("Especialidades")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SupportAtos.Domain.Entities.AlertaSla", b =>
+                {
+                    b.Navigation("Entregas");
                 });
 
             modelBuilder.Entity("SupportAtos.Domain.Entities.Chamado", b =>
@@ -574,9 +957,15 @@ namespace SupportAtos.Infrastructure.Migrations
                 {
                     b.Navigation("Chamados");
 
+                    b.Navigation("Credencial");
+
+                    b.Navigation("Especialidades");
+
                     b.Navigation("Interacoes");
 
                     b.Navigation("LogsAuditoria");
+
+                    b.Navigation("SessoesAutenticacao");
                 });
 #pragma warning restore 612, 618
         }
