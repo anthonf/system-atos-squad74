@@ -3,12 +3,13 @@ import React from 'react';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { SvgIconComponent } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-import { Box, Chip, LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import { Box, Chip, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { WarningAmberRounded } from '@mui/icons-material';
 import { STATUS, PRIORITY } from '../data';
-import { MONO } from '../theme';
-import type { PriorityKey, StatusKey, Ticket, ToneKey } from '../types';
+import { formatDateTime } from '../dates';
+import { MONO } from '../tokens';
+import type { PriorityKey, ResultadoSla, SlaEstadoApi, StatusKey, Ticket, ToneKey } from '../types';
 
 /** Texto só para leitores de tela (equivalente ao .sr-only). */
 export const visuallyHidden = {
@@ -16,16 +17,22 @@ export const visuallyHidden = {
   padding: 0, position: 'absolute', whiteSpace: 'nowrap', width: '1px',
 } as const;
 
-const DS_LOGO = 'https://app.atosbank.com.br/brands/atos/logo.svg';
+export function ViewSkeleton() {
+  return (
+    <Box sx={{ maxWidth: 1152 }} aria-hidden>
+      <Skeleton width={220} height={34} />
+      <Skeleton width={320} height={22} sx={{ mb: 4 }} />
+      <Stack spacing={1.5}>{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={48} />)}</Stack>
+    </Box>
+  );
+}
 
-export function BrandMark({ onDark, width = 150 }: { onDark?: boolean; width?: number | string }) {
+export function BrandMark({ onDark, width = 150 }: { onDark?: boolean; width?: number }) {
   const { t } = useTranslation();
   return (
     <Box
       component="img"
-      // Logo do DS (versão clara); sobre fundo escuro/menu usa a versão branca local. Se o endereço do DS falhar, cai para o arquivo local.
-      src={onDark ? '/atos-capital-logo-white.png' : DS_LOGO}
-      onError={(e: React.SyntheticEvent<HTMLImageElement>) => { if (!e.currentTarget.src.endsWith('/atos-capital-logo.png')) e.currentTarget.src = '/atos-capital-logo.png'; }}
+      src={onDark ? '/atos-capital-logo-white.png' : '/atos-capital-logo.png'}
       alt={t('brand.alt')}
       sx={{ width, height: 'auto', display: 'block' }}
     />
@@ -63,28 +70,131 @@ export function PriorityLabel({ level }: { level: PriorityKey }) {
 }
 
 export const isOpenTicket = (t: Ticket) => !['resolvido', 'fechado'].includes(t.status);
-export const isAtRisk = (t: Ticket) => t.slaRestante / t.slaTotal < 0.2 && isOpenTicket(t);
 
-export function SlaBar({ ticket }: { ticket: Ticket }) {
+const SLA_TONE: Record<SlaEstadoApi, ToneKey> = {
+  Pendente: 'info', Cumprido: 'success', Violado: 'error', Indeterminado: 'muted',
+};
+const SLA_LABEL: Record<SlaEstadoApi, string> = {
+  Pendente: 'sla.states.pendente', Cumprido: 'sla.states.cumprido',
+  Violado: 'sla.states.violado', Indeterminado: 'sla.states.indeterminado',
+};
+const RISK_RATIO = 0.2;
+
+export function SlaStateBadge({ estado }: { estado: SlaEstadoApi }) {
   const { atos } = useTheme();
   const { t } = useTranslation();
-  const pct = Math.max(0, Math.min(100, (ticket.slaRestante / ticket.slaTotal) * 100));
-  const risk = isAtRisk(ticket);
-  const done = !isOpenTicket(ticket);
-  const color = risk ? 'error' : done ? 'inherit' : 'primary';
-  const label = ticket.status === 'fechado' ? t('sla.done') : ticket.status === 'resolvido' ? t('sla.met') : t('sla.remaining', { hours: ticket.slaRestante });
+  const tone = atos.tones[SLA_TONE[estado]];
+  return (
+    <Chip
+      size="small"
+      label={t(SLA_LABEL[estado])}
+      icon={<Box component="span" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tone.fg, ml: '8px !important' }} />}
+      sx={{ bgcolor: tone.bg, color: tone.fg, height: 22 }}
+    />
+  );
+}
+
+/** Prazo pendente próximo do vencimento, sempre a partir da apuração oficial. */
+export function slaResultadoEmRisco(resultado: ResultadoSla, avaliadoEm: string, inicioEm: string): boolean {
+  if (resultado.estado !== 'Pendente' || !resultado.prazo) return false;
+  const prazo = Date.parse(resultado.prazo);
+  const avaliado = Date.parse(avaliadoEm);
+  const inicio = Date.parse(inicioEm);
+  if (![prazo, avaliado, inicio].every(Number.isFinite)) return false;
+  const janela = prazo - inicio;
+  if (janela <= 0) return false;
+  return prazo - avaliado <= janela * RISK_RATIO;
+}
+
+/** Violação registrada pela apuração oficial, inclusive em chamados concluídos. */
+export const hasSlaViolation = (t: Ticket) => Boolean(t.apuracaoSla
+  && [t.apuracaoSla.resposta, t.apuracaoSla.resolucao].some((r) => r.estado === 'Violado'));
+
+/** Risco de vencimento futuro: somente chamados ativos com prazo pendente próximo. */
+export function isAtRisk(t: Ticket) {
+  if (!isOpenTicket(t)) return false;
+  if (t.apuracaoSla) {
+    const { resposta, resolucao, avaliadoEm, ciclos } = t.apuracaoSla;
+    const inicio = ciclos[0]?.inicioEm ?? t.abertura;
+    return slaResultadoEmRisco(resposta, avaliadoEm, inicio)
+      || slaResultadoEmRisco(resolucao, avaliadoEm, inicio);
+  }
+  // Fallback somente para respostas legadas sem `apuracaoSla`.
+  return t.slaTotal > 0 && t.slaRestante / t.slaTotal < RISK_RATIO;
+}
+
+function SlaDuration({ seconds }: { seconds: number }) {
+  const { t } = useTranslation();
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return <>{t('sla.durationSeconds', { seconds: total })}</>;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainingSeconds = total % 60;
+  return <>{hours > 0
+    ? t('sla.durationHours', { hours, minutes, seconds: remainingSeconds })
+    : t('sla.durationMinutes', { minutes, seconds: remainingSeconds })}</>;
+}
+
+function SlaResult({ title, resultado, momentLabel }: { title: string; resultado: ResultadoSla; momentLabel: string }) {
+  const { t } = useTranslation();
+  const prazo = resultado.prazo ? formatDateTime(resultado.prazo) : t('sla.notInformed');
+  const momento = resultado.momentoEfetivo ? formatDateTime(resultado.momentoEfetivo) : null;
+  const motivo = resultado.estado === 'Indeterminado' && resultado.motivo
+    ? t(`sla.reasons.${resultado.motivo}`, { defaultValue: resultado.motivo })
+    : null;
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" mb={0.75}>
-        <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary' }}>{t('sla.title')}</Typography>
-        <Typography sx={{ fontFamily: MONO, fontSize: 12, fontWeight: 500, color: risk ? 'error.main' : 'text.secondary' }}>{label}</Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+        <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>{title}</Typography>
+        <SlaStateBadge estado={resultado.estado} />
       </Stack>
-      <LinearProgress variant="determinate" value={pct} color={color} sx={{ height: 6, borderRadius: 3, bgcolor: atos.borderDefault, color: 'text.disabled' }} />
-      {risk && (
-        <Stack direction="row" alignItems="center" spacing={0.5} mt={1} sx={{ color: 'error.main' }}>
-          <WarningAmberRounded sx={{ fontSize: 14 }} />
-          <Typography variant="caption" sx={{ color: 'error.main' }}>{t('sla.atRisk')}</Typography>
+      <Typography variant="caption" component="div" sx={{ mt: 0.5 }}>{t('sla.deadline', { date: prazo })}</Typography>
+      {momento && (
+        <Typography variant="caption" component="div" sx={{ fontFamily: MONO }}>
+          {t('sla.effectiveAt', { label: momentLabel, date: momento })}
+        </Typography>
+      )}
+      {resultado.estado === 'Violado' && resultado.atrasoSegundos != null && (
+        <Typography variant="caption" component="div" sx={{ color: 'error.main', fontWeight: 600 }}>
+          {t('sla.lateBy')} <SlaDuration seconds={resultado.atrasoSegundos} />
+        </Typography>
+      )}
+      {resultado.estado === 'Cumprido' && resultado.antecedenciaSegundos != null && resultado.antecedenciaSegundos > 0 && (
+        <Typography variant="caption" component="div" sx={{ color: 'success.main' }}>
+          {t('sla.aheadBy')} <SlaDuration seconds={resultado.antecedenciaSegundos} />
+        </Typography>
+      )}
+      {motivo && <Typography variant="caption" component="div" sx={{ color: 'text.disabled' }}>{motivo}</Typography>}
+    </Box>
+  );
+}
+
+export function SlaBar({ ticket }: { ticket: Ticket }) {
+  const { t } = useTranslation();
+  const apuracao = ticket.apuracaoSla;
+  return (
+    <Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1} mb={1}>
+        <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary' }}>{t('sla.title')}</Typography>
+        {apuracao && (
+          <Typography sx={{ fontFamily: MONO, fontSize: 11, color: 'text.disabled' }}>
+            {t('sla.evaluatedAt', { date: formatDateTime(apuracao.avaliadoEm) })}
+          </Typography>
+        )}
+      </Stack>
+      {apuracao ? (
+        <Stack spacing={1.25}>
+          <SlaResult title={t('sla.response')} resultado={apuracao.resposta} momentLabel={t('sla.respondedAt')} />
+          <SlaResult title={t('sla.resolution')} resultado={apuracao.resolucao} momentLabel={t('sla.resolvedAt')} />
+          {!apuracao.historicoCompleto && (
+            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ color: 'warning.main' }}>
+              <WarningAmberRounded sx={{ fontSize: 14 }} />
+              <Typography variant="caption">{t('sla.incompleteHistory')}</Typography>
+            </Stack>
+          )}
         </Stack>
+      ) : (
+        <Typography variant="caption" color="text.disabled">{t('sla.unavailable')}</Typography>
       )}
     </Box>
   );

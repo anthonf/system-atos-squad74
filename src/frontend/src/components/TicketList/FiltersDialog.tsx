@@ -5,18 +5,19 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useTranslation } from 'react-i18next';
 import { DATE_FORMAT } from '../../dates';
 import type { Dayjs } from '../../dates';
-import { PRODUCTS, STATUS } from '../../data';
+import { STATUS } from '../../data';
 import type { StatusKey } from '../../types';
 import { NO_FILTERS } from './useApp';
 import type { TicketFilters } from './useApp';
 
 interface FiltersDialogProps {
   value: TicketFilters;
+  produtos: string[];
   onApply: (filters: TicketFilters) => void;
   onClose: () => void;
 }
 
-export default function FiltersDialog({ value, onApply, onClose }: FiltersDialogProps) {
+export default function FiltersDialog({ value, produtos, onApply, onClose }: FiltersDialogProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<TicketFilters>(value);
   const set = <K extends keyof TicketFilters>(key: K, v: TicketFilters[K]) => setDraft((d) => ({ ...d, [key]: v }));
@@ -32,7 +33,7 @@ export default function FiltersDialog({ value, onApply, onClose }: FiltersDialog
           </TextField>
           <TextField select size="small" fullWidth label={t('tickets.filterProduct')} value={draft.produto} onChange={(e) => set('produto', e.target.value)}>
             <MenuItem value="todos">{t('tickets.allProducts')}</MenuItem>
-            {PRODUCTS.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
+            {produtos.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
           </TextField>
           <DatePicker label={t('tickets.openedFrom')} value={draft.dateFrom} onChange={(v: Dayjs | null) => set('dateFrom', v)} format={DATE_FORMAT}
             maxDate={draft.dateTo ?? undefined} slotProps={{ textField: { size: 'small', fullWidth: true }, field: { clearable: true, onClear: () => set('dateFrom', null) } }} />

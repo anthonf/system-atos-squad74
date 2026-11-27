@@ -1,90 +1,122 @@
 # Atos Capital — Ferramenta de Suporte (Unidade Bank)
 
 Front-end do MVP do termo de abertura: login, fila de atendimento com SLA, resposta
-a chamados, notas internas, notificações e relatórios. A **abertura de chamado já usa a API real**
-(`src/api.js`); o restante das telas ainda usa dados mockados (`src/data.js`).
+a chamados, notas internas, notificações e relatórios. Fila, detalhe, interações, status,
+atribuição, abertura de chamado e cadastro de usuários usam a **API real** (`src/api.ts`).
+`src/data.ts` guarda apenas constantes visuais de status/prioridade/etapas; as fixture de teste ficam em `src/test/fixtures.ts`.
 
 ## Como rodar
 
-```bash
-npm install
-npm run dev     # http://localhost:5173
+O [README principal](../../README.md) é a fonte oficial do setup. Na raiz, `setup.ps1` prepara o ambiente interativamente e `start.ps1` inicia os serviços; `-CheckOnly` verifica pré-requisitos sem alterações. Os comandos abaixo são a alternativa manual.
+Execute os comandos abaixo na raiz do repositório, após preparar banco, schema, conexão e autenticação. Recomenda-se Node.js 22 LTS e SDK .NET 10 estável; SDK 10 ou superior, incluindo Preview, é aceito após validação de compatibilidade. Os runtimes .NET/ASP.NET Core 10 continuam necessários.
+O certificado de desenvolvimento fica no perfil do Windows, fora do Git; nunca copie sua chave para o projeto.
+
+```powershell
+dotnet dev-certs https --trust
+$certDir = Join-Path $env:USERPROFILE '.aspnet\https'
+New-Item -ItemType Directory -Force -Path $certDir | Out-Null
+# Exporte uma vez; preserve o par existente nas próximas execuções.
+if (!(Test-Path (Join-Path $certDir 'supportatos-frontend.pem')) -and
+    !(Test-Path (Join-Path $certDir 'supportatos-frontend.key'))) {
+    dotnet dev-certs https --export-path (Join-Path $certDir 'supportatos-frontend.pem') --format Pem --no-password
+}
 ```
 
-Requer Node.js 18 ou superior.
+Backend, em um terminal (encerre primeiro a instância antiga para recarregar CORS/CSRF):
 
-### Telas que usam a API real (abertura de chamado e cadastro de usuários)
+```powershell
+dotnet run --project .\src\backend\src\SupportAtos.Api\SupportAtos.Api.csproj --launch-profile https
+```
 
-Em desenvolvimento (`npm run dev`) o login do portal pede um token de dev à API (`POST /api/dev/token`) e o guarda em
-`sessionStorage` ("atos_token"); é só subir a API em Development (veja `backend/README.md`). A URL da API vem de
-`VITE_API_URL` (padrão `http://localhost:5177`). Alternativa manual: gere um token com `backend/scripts/mint-token.ps1` e
-coloque em `VITE_API_TOKEN` no `.env.local` (copie de `.env.example`). Em produção o SSO deve gravar o token em
-`sessionStorage` na chave `atos_token`.
+Frontend, em outro terminal:
 
-## Design System Atos Bank (issue #25)
+```powershell
+cd .\src\frontend
+npm ci
+npm run dev
+```
 
-Base igual ao DS: React 18 + TypeScript + Vite + MUI v5, ícones `@mui/icons-material`. `src/theme.ts` é a **fonte única dos tokens**
-(marca, superfícies, bordas, texto, estados, menu, tabela, scrollbar), em claro e escuro; toda cor da interface vem dele
-(`theme.atos`), por isso as telas funcionam nos dois temas.
+Abra **https://localhost:5173**. A porta é fixa e não há fallback para HTTP. Use o certificado confiável preparado acima.
+Se faltar um dos arquivos, restaure o par antes de iniciar. Caminhos alternativos podem ser definidos em
+`SUPPORTATOS_HTTPS_CERT` e `SUPPORTATOS_HTTPS_KEY` (veja `.env.example`); mantenha-os fora do repositório.
+A API em Development autoriza explicitamente essa origem para CORS e CSRF, preservando as origens anteriores.
+Não é necessário alterar banco, usuários ou cookies: continuam HttpOnly, Secure e SameSite=Lax.
+O `npm run preview` não substitui este ambiente autenticado; use `npm run dev` para esta validação.
 
-**Diferenças encontradas entre o DS e o que tínhamos (e o que foi feito)**
+### Telas que usam a API real (chamados, usuários e autenticação)
 
-| Item | Antes | DS Atos Bank | Situação |
-|---|---|---|---|
-| Cor da marca | vinho `#7a1f3f` / `#b03a63` | `#bf152c` / `#e85a72` (hover `#a01024` / `#f07686`) | alinhado (ver desvio AA no escuro) |
-| Degradê do menu | vinho escuro | `#7A2828→#893939` / `#2a0e0e→#3a1818` | alinhado |
-| Superfícies e bordas | tons rosados | canvas `#f9f9f9`/`#0a0a0a`, base `#fff`/`#1a1a1a`, bordas `#ececec`/`#e0e0e0`/`#bdbdbd` | alinhado |
-| Estados e badges | cores próprias | `state.*` + `statusBg.*` (success/warning/error/info/purple) | alinhado (texto do badge com variante AA) |
-| Tabela / scrollbar | cabeçalho e linhas próprios | header `#ECEFF1`/`#212121`, linha alternada, thumb `#e5e5e5`/`#3a3a3a` | alinhado |
-| Fonte | IBM Plex Sans/Mono | **Poppins** 400/500/600/700 (Google Fonts) | alinhado |
-| Escala de texto | h1 30 px, caption 12 | h1 24/600, seção 16/600, rótulo de seção 14/700 caixa alta, corpo 13–14, rótulo de campo 12/500, apoio sob input 11/400 | alinhado |
-| Botões | caixa alta, gradiente, sombra | `capitalize`, peso 600, cor sólida da marca | alinhado |
-| Logo / favicon | arquivos locais | `app.atosbank.com.br/brands/atos/logo.svg` e `favicon.ico` | alinhado (logo com fallback local; versão branca do menu continua local) |
-| Padrão de componente | um arquivo por tela | pasta com `index.tsx` (JSX) + `useApp.ts` (estado e regra) | telas e componentes com estado migrados |
-| Template de tela | tela montada à mão | título, `<Options />`, chips de filtro, `<ResumeBar />`, `<TableGrid />`, `<ColumnSelector />`, modais | implementado (Fila e Usuários) |
-| Menu lateral | lista simples | rótulo "SERVIÇOS" + grupos recolhíveis; tema, idioma, notificações e usuário no topo | alinhado |
-| Notificações, datas, i18n, formulários, obrigatório, dark mode | — | sonner, dayjs, pt/en/es, RHF + Yup + `LineErrorForm`, asterisco vermelho, 2 temas | já estava |
+A autenticação interna usa `POST /api/auth/login`, enviando `{ email, senha }`. A URL da API vem de
+`VITE_API_URL` (padrão `https://localhost:7099`; exemplo em `.env.example`). Nome, papel, identificador e grupo
+vêm do backend. O JWT permanece somente na memória da aba; não existe fallback para `VITE_API_TOKEN` ou Storage.
+O token legado `atos_token` é removido de Storage na inicialização.
 
-**Desvios do DS por acessibilidade (WCAG 2.1 AA)** — marcados com `DESVIO AA` em `theme.ts`. Em todos o valor do DS foi mantido para o
-uso decorativo (ícone, ponto, gráfico) e só o **texto** ou o **contorno de campo** usa a variante que passa em AA:
+`/api/auth/login`, `/refresh` e `/logout` usam `credentials: 'include'`. O navegador administra o cookie
+HttpOnly; JavaScript não o lê. Ao carregar a página, o portal aguarda uma única restauração pelo refresh antes
+de renderizar login ou telas protegidas. Requisições simultâneas compartilham o refresh; uma resposta 401 pode
+ser repetida uma única vez com o novo JWT. Erros 403 não provocam refresh. Falha de renovação encerra o estado local.
+O logout limpa a memória imediatamente mesmo com falha de rede, mas a revogação no servidor exige sucesso da chamada:
+se ela falhar, um cookie ainda válido poderá restaurar a sessão numa nova carga. A coordenação é por aba.
 
-| Token | DS | Usado aqui | Motivo |
-|---|---|---|---|
-| `text.muted` (claro) | `#939393` (2,9:1) | `#727272` (4,6:1); `iconMuted` mantém `#939393` | texto precisa de 4,5:1 |
-| Texto do badge: success / warning / error / info (claro) | cor do estado sobre `statusBg` (3,7–4,1:1; warning 1,8:1) | `#2a722e` / `#995b00` / `#b72727` / `#1667b7` | texto de 12 px precisa de 4,5:1 |
-| Texto do badge: error / purple (escuro) | `#ef5350` / `#ba68c8` (3,7–3,9:1) | `#f27875` / `#c988d4` | idem |
-| Preenchimento do botão primário (escuro) | `#e85a72` com texto branco (3,4:1) | `#e12847` (4,6:1); links/foco continuam `#e85a72` | texto do botão |
-| Hover do botão primário (escuro) | `#f07686` (2,8:1 com branco) | `#c91f3c` | idem |
-| Borda de campo (input) | `#e0e0e0` / `#2e2e2e` (1,3:1) | `#8f8f8f` / `#7a7a7a` (3:1 ou mais); cards e divisórias seguem o DS | contorno de componente precisa de 3:1 |
+### Fila e detalhe com dados reais
 
-Para trocar qualquer um desses valores, edite só `theme.ts`.
+Todas as requisições de chamado passam por `request()` em `src/api.ts` (JWT em memória, uma renovação e uma repetição após 401):
 
-**Padrão de componente** (`index.tsx` + `useApp.ts`): aplicado a Login, TicketList, TicketDetail, Reports, UserAdmin, Layout, NewTicketModal,
-UserFormDialog, TableGrid, ColumnSelector e AttachmentField. Componentes puramente visuais e sem estado (`Options`, `FilterChips`,
-`ResumeBar`) ficam só com `index.tsx`.
+- `GET /api/chamados` — fila da equipe; clientes recebem `?grupoEmpresaId=` da sessão.
+- `GET /api/chamados/{codigo}` — detalhe com interações e nomes reais (autor, empresa e agente).
+- `POST /api/chamados/{codigo}/interacoes` — resposta pública (`Publica`) ou nota interna (`NotaInterna`).
+- `PATCH /api/chamados/{codigo}/status` e `PATCH /api/chamados/{codigo}/atribuir` — status e atribuição.
+- `GET /api/usuarios/agentes` — lista de agentes para repriorização/supervisão (somente equipe).
+- `GET /api/sla-categorias` — opções reais de produto/categoria do modal de abertura.
+- `POST /api/chamados/interno` — abre chamado usando o usuário autenticado e exige grupo de empresa; por isso o botão "Abrir novo chamado" some quando a sessão não tem grupo.
 
-**Prints para o PR:** `npm install`, `npx playwright install chromium`, `npm run dev` (e a API, para a tela de usuários) e, em outro terminal,
-`npm run prints`. Saem em `./prints`: login, fila, detalhe, relatórios e usuários, em `-claro` e `-escuro`.
+`chamadoDtoParaTicket()` converte os DTOs para o modelo das telas: converte datas com `parseApiDate`, consome a apuração oficial `apuracaoSla` (resposta e resolução separadas, com prazos, instantes efetivos e diferenças em segundos), separa `Publica` em mensagens e `NotaInterna` em notas e preenche `usuarioNome`, `grupoEmpresaNome` e `agenteNome`. `slaTotal`/`slaRestante` permanecem apenas como fallback para respostas legadas sem `apuracaoSla`; o status do chamado nunca é usado para inferir cumprimento. O stepper mantém as quatro etapas (`Aberto → Em andamento → Resolvido → Fechado`); `Aguardando cliente` aparece no status e no aviso de prazo, mas não é etapa. Chamado `Fechado` desabilita formulários e ações.
 
-## Filtros dos relatórios (RF08)
+### Anexos
 
-A tela de relatórios filtra por **grupo empresarial, produto, categoria e período (data inicial e final)**. Os filtros se combinam (E lógico)
-e atualizam de uma vez os indicadores, o gráfico por produto, a tabela de categorias e a lista de chamados próximos do SLA. Há chips dos
-filtros ativos (cada um removível), botão **Limpar filtros** e uma mensagem própria quando nenhum chamado atende aos filtros. A regra fica em
-`Reports/filters.ts` (testada em `filters.test.ts`); o período inclui o dia inicial e o final inteiros. Para o cliente o grupo empresarial é
-fixo e não é limpo. Em telas pequenas os filtros empilham e o gráfico vira barras horizontais.
+O modal de abertura e os formulários da equipe no detalhe usam `AttachmentPicker` (`src/components/AttachmentPicker.tsx`) e `src/attachments.ts` para validar extensão, tamanho, quantidade, total e duplicidade antes do envio. `enviarAnexos()` em `src/api.ts` monta o `FormData` e envia por `XMLHttpRequest` (`src/upload.ts`), mantendo JWT em memória, renovação única em 401 e progresso opcional; `baixarAnexo()` obtém o blob autenticado e dispara o download com o nome do DTO.
 
-## Anexos na resposta ao cliente
+- `POST /api/chamados/{codigoPublico}/anexos` — envio no modal após criar o chamado ou junto da resposta/nota da equipe (`interacaoId` retornado pela API).
+- `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` — botão de download em cada mensagem ou nota.
+- Limites no cliente: 5 arquivos e 25 MB por envio, 10 MB por arquivo, mesmas extensões permitidas no backend.
 
-No detalhe do chamado, o formulário de resposta tem **Anexar arquivo**: até 5 arquivos de 25 MB cada (`MAX_FILE_MB` em `src/attachments.ts`); imagens (PNG, JPG, GIF, WebP), PDF, Word,
-Excel, TXT e CSV (SVG e executáveis são recusados). A validação é feita na hora de escolher (`src/attachments.ts`), com o motivo de cada
-recusa sob o campo (`LineErrorForm`); cada anexo tem prévia e botão de remover. Na conversa, imagens aparecem como miniatura (abre em nova aba)
-e os demais arquivos como link para baixar. **Por enquanto os anexos ficam só em memória do navegador** (a conversa do chamado ainda é mockada);
-para persistir é preciso um endpoint de upload e armazenamento no backend.
+Anexos de nota interna aparecem somente para a equipe (o backend responde 404 para cliente). Formatos e limites têm textos pt/en/es em `attachments.*`.
+
+Regras de permissão da API refletidas na interface: agente assume apenas chamados sem agente e não desatribui; supervisor/admin podem assumir, repassar, desatribuir e usar atribuição automática. A transição para "Aguardando cliente" é feita pelo cliente ou pelo fluxo da API; a resposta da equipe em `Aberto` vira `Em andamento` no backend.
+
+### Validação manual da autenticação
+
+1. Use uma conta de teste já ativada e uma API com certificado HTTPS confiável. Não compartilhe tokens ou senhas em logs/screenshots.
+2. Defina `VITE_API_URL=https://localhost:7099` no ambiente do Vite e reinicie-o se alterar essa variável.
+3. Abra https://localhost:5173 e use a API HTTPS; reinicie a API após mudanças na lista de origens. Faça login novamente para obter o cookie no contexto correto.
+4. Entre com senha incorreta: deve continuar no login e mostrar o erro. Entre com credenciais válidas: confira nome e
+   menus conforme o papel retornado. O texto do e-mail não concede permissão.
+5. Recarregue uma rota interna: aparece carregamento durante `/refresh` e depois a mesma rota, sem novo login.
+6. Aguarde o vencimento do acesso ou simule 401 em ambiente de teste e execute ações simultâneas: somente um refresh
+   deve recuperar aquela geração de acesso; cada requisição pode repetir no máximo uma vez.
+7. Saia: `/logout` deve limpar a sessão local. Recarregue após logout bem-sucedido: deve permanecer no login.
+8. Remova o cookie pelo painel do navegador ou deixe-o expirar em ambiente de teste: a restauração deve retornar ao
+   login, sem loop. Confira que nenhum JWT é gravado em localStorage/sessionStorage.
+
+Testes automatizados: `npm test`; build: `npm run build`. Os testes de transporte simulam `fetch` e os de interface
+usam jsdom; não validam TLS, CORS, CSRF ou envio real de cookies entre origens. Cadastro/convites/ativação estão fora desta fase.
+
+## Padrão de interface: MUI + tokens
+
+O front segue o padrão da Atos Capital: **Material UI (MUI v5) com tokens do design system**.
+Antes ele usava Tailwind; foi migrado para alinhar ao padrão.
+
+- `src/tokens.ts` reúne as paletas clara e escura, as fontes, a escala tipográfica e o raio padrão.
+- `src/theme.ts` aplica esses valores ao tema MUI com `createTheme`.
+- Tokens que não existem na paleta do MUI ficam em `theme.atos` (ex.: `atos.menuGradient`,
+  `atos.tableHeaderBg`, `atos.tones.info.bg`). Use `useTheme()` para lê-los.
+- Componentes usados: `Button`, `TextField`, `Dialog`, `Tabs`, `Table`/`TablePagination`,
+  `Chip`, `Drawer`, `AppBar`, `Popover`, `Stepper`, `Snackbar`, `Skeleton`, `Breadcrumbs`.
+- Ícones: `@mui/icons-material`. Gráficos: `recharts` (cores vindas do tema).
+- `src/index.css` contém o reset global.
 
 ## Padrões do projeto
 
-- **Notificações:** `sonner` — `toast.success` / `toast.error` / `toast.warning` (`<Toaster/>` em `SupportPortal.tsx`).
+- **Notificações:** `sonner` — `toast.success` / `toast.error` / `toast.warning` (`<Toaster/>` em `SupportPortal/index.tsx`).
   Não usar `Snackbar` do MUI. Erros de API passam por `notifyApiError` (`src/notify.ts`; 401/403 viram aviso).
 - **Datas:** `dayjs` + `@mui/x-date-pickers`, sempre `DD/MM/YYYY` na interface (`src/dates.ts`). Datas trafegam em ISO 8601.
 - **Idiomas:** `i18next` + `react-i18next` (pt / en / es) em `src/i18n/locales`. Todo texto de tela usa `t('chave')`;
@@ -108,7 +140,8 @@ Já aplicado no código:
 - **Movimento:** respeita `prefers-reduced-motion`.
 - **Mobile:** sem sobreposição no topo do login (320 px), tabs do login ajustadas, `100dvh` (barra do navegador), tabela de chamados
   com colunas essenciais (prioridade vai para baixo do título), modal de novo chamado em tela cheia, gráfico em barras horizontais,
-  gaveta e popover limitados à largura da tela, botões de 44 px no topo, formulários em largura total.
+   gaveta e popover limitados à largura da tela, botões de 44 px no topo, formulários em largura total.
+- **Estados remotos:** fila e detalhe mostram `ViewSkeleton`/`CircularProgress` durante o carregamento e cartão com "Tentar novamente" em falha de rede/API.
 
 Para conferir à mão (recomendado antes de entregar): 320 / 360 / 768 / 1024 px no DevTools (sem rolagem horizontal fora de tabelas);
 percorrer todas as telas só com Tab/Shift+Tab/Enter/Esc; zoom de 200%; Lighthouse (Accessibility) e a extensão axe DevTools em cada tela,
@@ -116,7 +149,7 @@ nos dois temas e nos três idiomas.
 
 ## Rotas (React Router) e navegação por papel
 
-`BrowserRouter` em `main.tsx`; rotas em `SupportPortal.tsx`. Sem sessão aparece o login em qualquer URL; depois do login a URL `/` vai para `/chamados`.
+`BrowserRouter` em `main.tsx`; rotas em `SupportPortal/index.tsx`. Sem sessão aparece o login em qualquer URL; depois do login a URL `/` vai para `/chamados`.
 
 | Rota | Quem acessa | Tela |
 |---|---|---|
@@ -131,52 +164,72 @@ qualquer rota (fallback de SPA); o `vite dev` e o `vite preview` já fazem isso.
 
 ## Estrutura
 
-O projeto é **TypeScript** (`strict`). Checar os tipos: `npm run typecheck` (o `npm run build` também checa). Testes: `npm test`.
+O projeto é **TypeScript** (`strict`). Para checar os tipos: `npm run typecheck` (o `npm run build` também checa).
 
 ```
 src/
-├─ main.tsx · SupportPortal.tsx   # bootstrap · estado global, tema, Toaster, datas e rotas
-├─ types.ts · api.ts · auth.ts · attachments.ts · dates.ts · notify.ts · data.ts
-├─ theme.ts                       # tokens do DS (claro/escuro) + tema MUI
-├─ i18n/                          # i18next e locales pt.ts / en.ts / es.ts
+├─ main.tsx              # bootstrap
+├─ SupportPortal/index.tsx     # estado global, ThemeProvider, Toaster, LocalizationProvider e rotas
+├─ types.ts              # tipos de domínio (Ticket, Session, Role, ViewId...)
+├─ api.ts                # cliente HTTP da API + tipos dos DTOs (chamados, usuários, grupos)
+├─ auth.ts               # sessão em memória, login, restauração, refresh coordenado e logout
+├─ dates.ts              # dayjs: formatos DD/MM/YYYY e leitura de datas da API
+├─ notify.ts             # notifyApiError (sonner)
+├─ tokens.ts             # valores do Design System
+├─ theme.ts              # tema MUI (claro/escuro), com a extensão de tipo `theme.atos`
+├─ data.ts               # constantes visuais de status, prioridade e etapas
+├─ i18n/                 # configuração do i18next e locales pt.ts / en.ts / es.ts
 └─ components/
-   ├─ Login/ · Layout/ · TicketList/ · TicketDetail/ · Reports/ · UserAdmin/      # telas: index.tsx + useApp.ts
-   ├─ NewTicketModal/ · UserFormDialog/ · AttachmentField/                          # modais e campos com estado
-   ├─ Options/ · FilterChips/ · ResumeBar/ · TableGrid/ · ColumnSelector/           # templates do DS
-   ├─ form/                       # LineErrorForm e FormTextField (react-hook-form)
-   ├─ LanguageSwitcher.tsx · ui.tsx
+   ├─ form/              # LineErrorForm e FormTextField (react-hook-form)
+   ├─ Login.tsx          # tela de login única
+   ├─ Layout.tsx         # Sidebar (Drawer) e TopBar (AppBar, notificações)
+   ├─ LanguageSwitcher.tsx
+   ├─ TicketList/index.tsx     # fila / "Meus chamados", filtros (inclusive por data), modal de novo chamado
+   ├─ TicketDetail/index.tsx   # conversa, notas internas, SLA, assumir / repassar
+   ├─ Reports.tsx        # relatórios
+   ├─ UserAdmin/index.tsx      # administração: cadastro de usuários (API real)
+   └─ ui.tsx             # marca, chips de status, SLA, cartões de indicador
 ```
+
+A logo está em `public/` (`atos-capital-logo.png` e a versão branca para fundos escuros).
+Se receber um arquivo novo da marca, remova o fundo branco e gere a versão branca antes de trocar.
 
 ## Login único e papéis
 
-O login usa o layout "Fundo Animado Profissional": `Login/AnimatedBackground.tsx` (grade, brilhos, órbitas e feixes com as cores dos tokens, nos dois
-temas; desligado quando o sistema pede menos movimento), logo da Atos Capital no topo e cartão em vidro.
-
-Há **uma única tela de login** (e-mail corporativo + senha) e **dois tipos de conta**; o perfil vem da conta, não de uma aba:
+Há **uma única tela de login** (e-mail corporativo + senha); o perfil vem da resposta autenticada do backend:
 
 - **Administrador:** vê tudo — Fila de atendimento, Relatórios, **Cadastro de usuários** (`POST /api/usuarios`, lista em
   `GET /api/usuarios?grupoEmpresaId=`, grupos em `GET /api/grupos-empresa`) e também abre chamados.
-- **Membro da equipe (agente):** Fila, detalhe do chamado (assumir, repassar, notas internas) e Relatórios. Não vê o cadastro de usuários.
+- **Membro da equipe (Agente/Supervisor):** Fila, detalhe e Relatórios. Supervisor é preservado como papel distinto, sem ganhar o menu exclusivo de Admin.
 
-Enquanto o login é simulado (`src/auth.ts`): e-mail que **começa com "admin"** (ex.: `admin@atoscapital.com`) entra como administrador;
-qualquer outro (ex.: `ana.souza@atoscapital.com`) entra como equipe. Com o SSO o papel virá do token. A autorização real é sempre da API
-(papel no token); esconder uma tela no front não protege nada sozinho.
+A autorização real continua sendo feita pela API; esconder uma tela no frontend não substitui RBAC no servidor.
 
 O código ainda tem os ramos da visão de cliente (`role === 'cliente'`), mas nenhum login leva a eles; podem ser removidos quando a equipe confirmar.
 
 ## Título obrigatório na abertura de chamado
 
 - **Front** (`NewTicketModal`): Título é obrigatório (asterisco vermelho, erro sob o campo via `LineErrorForm`, até 200 caracteres).
-- **API** (`POST /api/chamados`): sem título (ausente, nulo, vazio ou só espaços) responde **400** com `{ detail, errors, campo: "titulo" }`;
+- **API** (`POST /api/chamados/interno`): sem título (ausente, nulo, vazio ou só espaços) responde **400** com `{ detail, errors, campo: "titulo" }`;
   o domínio (`Chamado.Criar`) também recusa título vazio e **não troca mais pela categoria**. `CriarChamadoInput.Titulo` não é mais opcional.
   O front mostra a mensagem da API **sob o campo Título** (erros `type: "server"` aparecem como vieram, sem tradução) e não fecha o formulário.
 - **Testes:** front — `npm test` (`src/components/NewTicketModal.test.tsx`, `src/auth.test.ts`); backend — `dotnet test`
   (`CriarChamadoUseCaseTests` e `SupportAtosApiTests.CriarChamado_SemTitulo_DeveRetornar400IndicandoOCampoTitulo`).
 
+## Central de notificações de SLA
+
+Notificações de SLA e leitura são persistidas pelo backend. O sino é exclusivo da equipe,
+consulta `/api/notificacoes/sla` com JWT e atualiza a cada 60 segundos enquanto a página está visível.
+`SlaNotifications` e `useSlaNotifications` cuidam de paginação, leitura confirmada pela API,
+navegação e proteção contra respostas de sessões anteriores. A leitura não conclui e-mails.
+
 ## O que ainda é só interface
 
-- "Manter conectado", "Esqueci minha senha", "Exportar" e "Atualizar" são visuais.
+- "Esqueci minha senha" e "Exportar" são visuais. "Atualizar" recarrega a fila/detalhe da API. "Lembrar acesso" fica marcado e desabilitado:
+  a duração do acesso persistente é definida pelo cookie do backend, sem armazenamento de senha no navegador.
 - Seleção de colunas persistida (`<ColumnSelector/>` do template de tela) não foi feita.
-- Notificações e leitura vivem no estado local; numa integração real viriam do webhook
-  de eventos (seção 2.3 do termo).
-- Autenticação é simulada (o SSO/JWT real entra na seção 6 do termo).
+
+### Organização das quatro telas (issue #38)
+
+SupportPortal, TicketList, TicketDetail e UserAdmin possuem uma pasta com `index.tsx` para renderização e `useApp.ts` para estado, regras e ações. Os hooks de formulários e resumos ficam junto à tela correspondente. Os imports públicos continuam apontando para a pasta da tela.
+
+O fechamento de 24/11 preserva as interações existentes. Os filtros continuam em Collapse, o detalhe mantém a URL direta `/chamados/:id` e o cadastro continua na página de usuários. A migração desses fluxos para modais exige avaliação com a equipe conforme a issue #38.
