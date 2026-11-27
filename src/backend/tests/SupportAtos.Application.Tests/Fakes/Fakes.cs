@@ -371,6 +371,8 @@ public sealed class FakeDistribuicaoRepository(IChamadoRepository chamados) : ID
         if (c is not null) await aplicar(c);
         return c;
     }
+    public Func<int, IReadOnlyList<int>> Exclusoes { get; set; } = _ => Array.Empty<int>();
+    public Task<IReadOnlyList<int>> ExcluidosAsync(int chamadoId, CancellationToken ct) => Task.FromResult(Exclusoes(chamadoId));
     public Task<IReadOnlyList<string>> PendentesAsync(int depoisId, int tamanho, CancellationToken ct) => throw new NotSupportedException();
     public Task<IReadOnlyList<int>> EspecialidadesAsync(int usuarioId, CancellationToken ct) => throw new NotSupportedException();
     public Task ConfigurarEspecialidadesAsync(int usuarioId, IReadOnlyCollection<int> categorias, CancellationToken ct) => throw new NotSupportedException();

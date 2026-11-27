@@ -68,7 +68,7 @@ public class UsuariosController : ControllerBase
     }
 
     [HttpGet("agentes")]
-    [Authorize(Policy = AuthenticationSetup.PolicyEquipe)]
+    [Authorize(Policy = AuthenticationSetup.PolicyAtribuicao)]
     [ProducesResponseType(typeof(IReadOnlyList<AgenteDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -81,7 +81,7 @@ public class UsuariosController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = AuthenticationSetup.PolicyEquipe)]
+    [Authorize(Policy = AuthenticationSetup.PolicyAtribuicao)]
     [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -93,7 +93,7 @@ public class UsuariosController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Policy = AuthenticationSetup.PolicyEquipe)]
+    [Authorize(Policy = AuthenticationSetup.PolicyAtribuicao)]
     [ProducesResponseType(typeof(IReadOnlyList<UsuarioDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

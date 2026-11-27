@@ -17,6 +17,7 @@ public class MudarStatusChamadoUseCaseTests
         chamado.SetIdForTest(1);
         // Atribuído ao agente padrão dos cenários de equipe.
         chamado.AtribuirAgente(2, DateTime.UtcNow);
+        chamado.LogsAuditoria.Clear(); // Desconsidera apenas a preparação do cenário.
         return chamado;
     }
 

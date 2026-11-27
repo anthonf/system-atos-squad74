@@ -13,13 +13,14 @@ public sealed class DistribuicaoService(IDistribuicaoRepository distribuicao,
     IUsuarioRepository usuarios, IChamadoRepository chamados)
 {
     // Evolução do algoritmo existente: menor carga; ID crescente desempata.
-    public async Task<int?> EscolherAgenteAsync(Chamado chamado, CancellationToken ct)
+    public async Task<int?> EscolherAgenteAsync(Chamado chamado, CancellationToken ct, int? excluir = null)
     {
+        var excluidos = await distribuicao.ExcluidosAsync(chamado.Id, ct);
         int? melhor = null;
         var menorCarga = int.MaxValue;
         foreach (var agente in (await usuarios.ListarAgentesAsync(ct)).OrderBy(a => a.Id))
         {
-            if (agente.Papel != PapelUsuario.Agente || agente.Credencial?.Ativo != true
+            if (agente.Id == excluir || excluidos.Contains(agente.Id) || agente.Papel != PapelUsuario.Agente || agente.Credencial?.Ativo != true
                 || !agente.Especialidades.Any(e => e.SlaCategoriaId == chamado.SlaCategoriaId)) continue;
             var carga = await chamados.ContarAbertosPorAgenteAsync(agente.Id, ct);
             if (carga < menorCarga) { menorCarga = carga; melhor = agente.Id; }

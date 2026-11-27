@@ -17,6 +17,7 @@ export function useNavGroups(session: Session) {
       id: 'support', label: t('nav.groups.support'), icon: HeadsetMicOutlined,
       items: [
         { path: '/chamados', label: isClient ? t('nav.myTickets') : t('nav.queue'), icon: isClient ? ConfirmationNumberOutlined : HeadsetMicOutlined },
+        ...(!isClient ? [{ path: '/solicitacoes', label: t('unassign.title'), icon: ConfirmationNumberOutlined }] : []),
         { path: '/relatorios', label: t('nav.reports'), icon: BarChartOutlined },
       ],
     },

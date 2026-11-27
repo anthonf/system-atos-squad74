@@ -60,7 +60,7 @@ public class ChamadosController : ControllerBase
     }
 
     [HttpPost("interno")]
-    [Authorize(Policy = AuthenticationSetup.PolicyEquipe)]
+    [Authorize(Policy = AuthenticationSetup.PolicyEquipeAdmin)]
     [ProducesResponseType(typeof(ChamadoDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
