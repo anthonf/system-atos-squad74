@@ -23,11 +23,50 @@ services:
       - key: Sso__Audience
         value: system-atos-hub
       - key: Sso__PublicKeyPem
-        value: "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArCSSr6ZIVcmHE5bzzehR\nAn3uahblIvDWa8IUs4q8/NKUFooJzpejIqxIoqikVyv68vVwwjf1KDBYsdck1v0e\noQ/meQTRYWC8tCkQ8iiAMklT+MTWZZFP92qcCJlEE7iohTlSlAEhC7dHReeXlJ7q\nEMrf0EHacY/X6l240tBOxKwP5b/84yA6jmuzZ/w3bdoH+eYL8ZL4k2STUYIoDcKR\nFrLj6yzQefqFLAWkLpqIi2zEnGNk87dcisMhQ8v7N/MkYTPssUdIYdvoLOb/qXie\nU7J22sBYxYkD5+N2kKcaQm5sOpDUtuMwrM9doTSz0XsEszhJ3pmG/+L1FCZQvnip\nrQIDAQAB\n-----END PUBLIC KEY-----"
+        value: |
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu6sC8e4d6hUKW3+J/+1I
+          KV/eUd1UCN53Ap9IjD7JolB0VdmD8ntxwdJ271WlPLVWqKYCpyXJnb2E3ktZOoPW
+          bU6mtGUqCg7VtuMVo4767LRafXZ3tE2P4tumskTtzJWxlrRhj3enhp4o1xeBaC9e
+          DsvV3MVjbyFGql8UDkUhMpPnQRtDRfv0d/j85b1BxQ9vFG3ubkXvHxMq+vpxtO7z
+          Id7q5Xry+gMQOLtHp+5T0J/hfVbqXcy7WJFMz+yQNP2/54MoNcRJOMTRD3qxsjTE
+          hMCJQKpzkS+eLqLQ8pww1jaisU2RlDppAupns40okYOqQj9VP1lGjnzle9LtDElG
+          rwIDAQAB
+          -----END PUBLIC KEY-----
       - key: Auth__Issuer
         value: https://sso.atos.internal
       - key: Auth__Audience
         value: system-atos-hub
+      - key: Auth__PrivateKeyPem
+        value: |
+          -----BEGIN PRIVATE KEY-----
+          MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC7qwLx7h3qFQpb
+          f4n/7UgpX95R3VQI3ncCn0iMPsmiUHRV2YPye3HB0nbvVaU8tVaopgKnJcmdvYTe
+          S1k6g9ZtTqa0ZSoKDtW24xWjjvrstFp9dne0TY/i26ayRO3MlbGWtGGPd6eGnijX
+          F4FoL14Oy9XcxWNvIUaqXxQORSEyk+dBG0NF+/R3+PzlvUHFD28Ube5uRe8fEyr6
+          +nG07vMh3urlevL6AxA4u0en7lPQn+F9VupdzLtYkUzP7JA0/b/ngyg1xEk4xNEP
+          erGyNMSEwIlAqnORL54uotDynDDWNqKxTZGUOmkC6mezjSiRg6pCP1U/WUaOfOV7
+          0u0MSUavAgMBAAECggEADju1oPiwzyCiZPci1cS+zNiHCYlyRqvstcez3mMisstM
+          T3iMT9c59PvL5nIF8rlEJc1VdSziAjMuARgQ3+XA3RByh0sG6bVfUxwc94cwE8TH
+          +i0CfivFxmxnU6zzpikSS35JyfJGw+h563pOZ8Lz7MZb5X8ZAAQzkldcs4pdrrK0
+          rERjD3Ds+PGpTmQtqiVMzV7KlyYaTbeEEr8By/H63a3FNP20KKm+pp0deiFBcvSz
+          1E9p4tpa9ea9o6XtrHxRSXz1hC0LZhWQ/Y4OQXYy+1dmBQF2G+BF5JVOhVC2Vu3l
+          /8LvPbtsanAbNqfy4V7WkB/afzqmWpv36SaudBmk9QKBgQDqXSSk6j0XBhru1TIl
+          wD3Sl9/X8fMEe/ce3OERr7ujuWE9ABlBpLuzIvO2zlSSV/IMul+6kUr6E2iHCAZH
+          xNbgCqTqzir2xt2H9p39i2PSp+uN28j7t/5CBWJsUBd0BUWeL93OOIhiC6LhiUYH
+          tattdIOAvCBD2KJw79W/jmZJpQKBgQDM/kdcG4VdiqjdQxHKCKHEUOaS0a5+LeVj
+          BFE6lFdYzKiw3qo6auO9LD9OwgaNuZDsOI/pTVTT0vb985jbJrvIq5eM8gnG43im
+          wCuKRzBOnneJD3ZpVSsxAh/CklWT6jEeLAvsN8nq2hnvc4ijsBtMij3/+kQuwjKa
+          ZWHPle8WwwKBgCogO+n4wKpWypiLccwfVf14lx+1ubzgm3bMtRf8wnmXZMcWMXP/
+          LE3yxmPhiooTjMqE5ZgfbZ6txmgfJSHZW9ZBk4sxK7/X1xINXjCo0XSYAlspWmME
+          m4s6dIqLiuur1uusJu5ecwVMmiZ4CkJwgTPXcZu+NP58/hXWxlD8Q56RAoGAR86m
+          1pf5XqwMvP0ahSgC6o7gRfvXYPHY0ZeYkKmX8041pUdKYA5DWmfegUssGocvQeAK
+          YVIqbc0PoiOrntDxpLie7Mt4K0hRYjAc0GJhhJi0DLny47Dm4VL6JyE1gwvdStFp
+          F8TvISpnPV6+NYCh/2zJjRpwueRi73ymB55g0xsCgYAb8IVq3bfR1i4Iusao3JYQ
+          8EiajQTZ5VSIWX62XPAISk04TxK8LeGqfDTle92bnWNylKZYm6tM2MMIxJKLjsPw
+          n79lEnmDD+TwggW4+LVdlyNQfpSnuq0BgFdOWsolfpMtVR/r4c52mVi4q/xyh3hj
+          E3usCNAfrIIKXbYj3Q+pCA==
+          -----END PRIVATE KEY-----
       - key: Auth__RefreshTokenCookieSameSite
         value: None
       - key: Cors__AllowedOrigins__0
