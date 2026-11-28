@@ -1,5 +1,6 @@
 // Textos da interface em português (idioma base). Os demais idiomas seguem exatamente esta estrutura.
 const pt = {
+  accessibility: { menu: 'Acessibilidade', contrast: 'Alto contraste', increase: 'Aumentar fonte', decrease: 'Diminuir fonte', reset: 'Restaurar padrões', size: 'Tamanho da fonte: {{size}}%' },
   unassign: {"title": "Solicitações de desatribuição", "request": "Solicitar desatribuição", "reason": "Justificativa", "empty": "Nenhuma solicitação.", "Pendente": "Pendente", "Aceita": "Aceita", "Recusada": "Recusada", "Cancelada": "Cancelada", "NaFila": "Sem outro agente elegível. Chamado na fila.", "accept": "Aceitar", "reject": "Recusar", "audit": "Solicitante {{requester}} · {{date}}", "decision": "Decisão por {{decider}} · {{date}}"},
   specialties: { column: 'Especialidades', edit: 'Configurar', title: 'Especialidades de {{name}}', empty: 'Nenhuma configuração de SLA cadastrada.', save: 'Salvar', cancel: 'Cancelar', confirmTitle: 'Confirmar especialidades', confirmText: 'Salvar {{count}} especialidade(s) para este agente?', confirm: 'Confirmar', saving: 'Salvando...', success: 'Especialidades salvas.' },
   grid: {

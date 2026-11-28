@@ -55,7 +55,7 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
   const glass = (opacity: number) => alpha(atos.surfaceBase, opacity);
   const fieldSx = {
     '& .MuiOutlinedInput-root': { borderRadius: '16px', bgcolor: alpha(atos.textPrimary, 0.035) },
-    '& .MuiOutlinedInput-input': { py: '21px', px: '20px', fontSize: 16 },
+    '& .MuiOutlinedInput-input': { py: '14px', px: '16px', fontSize: 16 },
   };
 
   return (
@@ -80,32 +80,32 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
 
       <Box component="main" sx={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', px: { xs: 2, sm: 3 }, pt: 1, pb: 4 }}>
         <Paper elevation={0} sx={{
-          position: 'relative', overflow: 'hidden', width: 'min(100%, 720px)', p: { xs: '34px 25px', sm: '48px 56px', md: '56px 60px' },
-          borderRadius: { xs: '27px', sm: '38px' }, border: 1, borderColor: 'divider', bgcolor: glass(0.86), backdropFilter: 'blur(28px)',
+          position: 'relative', overflow: 'hidden', width: 'min(100%, 500px)', p: { xs: '28px 24px', sm: '36px 40px' },
+          borderRadius: { xs: '24px', sm: '28px' }, border: 1, borderColor: 'divider', bgcolor: glass(0.86), backdropFilter: 'blur(28px)',
           boxShadow: theme.palette.mode === 'dark' ? '0 32px 90px rgba(0,0,0,0.45)' : '0 32px 90px rgba(24,24,30,0.12)',
         }}>
           <Box aria-hidden sx={{ position: 'absolute', top: 0, left: '18%', width: '64%', height: '1px', background: `linear-gradient(90deg, transparent, ${alpha(atos.brandText, 0.7)}, transparent)` }} />
 
-          <Stack direction="row" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={{ xs: 2, sm: 3 }} sx={{ mb: { xs: 3.5, sm: 5 } }}>
+          <Stack direction="row" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
             <Box aria-hidden sx={{
-              width: { xs: 52, sm: 72 }, height: { xs: 52, sm: 72 }, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
+              width: 52, height: 52, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
               bgcolor: atos.brandPrimary, color: atos.onBrand, boxShadow: `0 0 0 8px ${alpha(atos.brandPrimary, 0.07)}`,
             }}>
-              <VerifiedUserOutlined sx={{ fontSize: { xs: 24, sm: 32 } }} />
+              <VerifiedUserOutlined sx={{ fontSize: 24 }} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Eyebrow sx={{ letterSpacing: '0.2em', mb: 0.5 }}>{t('login.eyebrow')}</Eyebrow>
-              <Typography component="h1" sx={{ fontSize: 'clamp(31px, 4vw, 46px)', fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em' }}>
+              <Typography component="h1" sx={{ fontSize: 'clamp(28px, 4vw, 34px)', fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em' }}>
                 {t('login.welcome')}
               </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1, fontSize: { xs: 14, sm: 17 }, lineHeight: 1.4 }}>{t('login.subtitle')}</Typography>
+              <Typography color="text.secondary" sx={{ mt: 1, fontSize: 14, lineHeight: 1.4 }}>{t('login.subtitle')}</Typography>
             </Box>
           </Stack>
 
           {activationSuccess && <Alert severity="success" sx={{ mb: 3 }}>{t('activation.success')}</Alert>}
 
           <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Stack spacing={{ xs: 2.5, sm: 3.25 }}>
+            <Stack spacing={2.25}>
               <FormTextField<LoginForm> name="email" control={control} topLabel required fullWidth type="email" autoComplete="username"
                 label={t('login.form.email')} placeholder={t('login.form.emailPlaceholder')} sx={fieldSx} />
               <FormTextField<LoginForm> name="password" control={control} topLabel required fullWidth autoComplete="current-password"
@@ -130,7 +130,7 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
 
               <Button type="submit" variant="contained" fullWidth disabled={loading} aria-busy={loading}
                 sx={{
-                  minHeight: { xs: 62, sm: 70 }, borderRadius: '16px', fontSize: 17, fontWeight: 700, justifyContent: 'space-between', px: 3.5,
+                  minHeight: 52, borderRadius: '14px', fontSize: 16, fontWeight: 700, justifyContent: 'space-between', px: 3,
                   boxShadow: `0 14px 35px ${alpha(atos.brandPrimary, 0.18)}`,
                   '@media (prefers-reduced-motion: no-preference)': {
                     transition: 'transform .2s ease, box-shadow .2s ease',
