@@ -14,7 +14,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var connectionString = NormalizarConnectionString(configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
@@ -53,5 +53,24 @@ public static class DependencyInjection
         services.AddHostedService<DevelopmentDbSeeder>();
 
         return services;
+    }
+
+    public static string NormalizarConnectionString(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return connectionString;
+
+        if (!connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+            !connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            return connectionString;
+
+        var uri = new Uri(connectionString);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var usuario = Uri.UnescapeDataString(userInfo[0]);
+        var senha = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+        var porta = uri.Port > 0 ? uri.Port : 5432;
+        var banco = uri.AbsolutePath.TrimStart('/');
+
+        return $"Host={uri.Host};Port={porta};Database={banco};Username={usuario};Password={senha};SSL Mode=Prefer;Trust Server Certificate=true";
     }
 }

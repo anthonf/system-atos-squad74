@@ -169,7 +169,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddHealthChecks()
     .AddNpgSql(
-        connectionString: builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty,
+        connectionString: SupportAtos.Infrastructure.DependencyInjection.NormalizarConnectionString(
+            builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty),
         name: "database",
         tags: new[] { "ready" });
 
