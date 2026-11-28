@@ -15,11 +15,48 @@ using SupportAtos.Domain.Enums;
 using SupportAtos.Infrastructure;
 using SupportAtos.Infrastructure.Persistence;
 using SupportAtos.Infrastructure.Security;
+using SupportAtos.Api.Authentication;
 
 namespace SupportAtos.Integration.Tests;
 
 public class BootstrapAdminTests
 {
+    [Fact]
+    public async Task AdminTemporarioConcorrenteCriaUmaContaEProtegeBootstrap()
+    {
+        await using var provider = await BancoExclusivo();
+        var seeder = new TemporarioAdminDemonstracao(provider.GetRequiredService<IServiceScopeFactory>());
+        await Task.WhenAll(seeder.StartAsync(default), seeder.StartAsync(default));
+        await seeder.StartAsync(default);
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SupportAtosDbContext>();
+        var admin = await db.Usuarios.Include(u => u.Credencial).SingleAsync();
+        Assert.Equal("Admin SupportAtos", admin.Nome);
+        Assert.Equal("admin@gmail.com", admin.Email);
+        Assert.Equal(PapelUsuario.Admin, admin.Papel);
+        Assert.True(admin.Credencial!.Ativo);
+        Assert.True(new Argon2idHashSenha().Verifica("AdminSupport@2026", admin.Credencial.SenhaHash));
+        Assert.Equal(1, await db.Set<AutenticacaoBootstrap>().CountAsync());
+        await Assert.ThrowsAsync<ConflictException>(() => scope.ServiceProvider.GetRequiredService<FuncionarioAutenticacaoService>()
+            .BootstrapAsync(new("Outro", "outro@example.com", "Uma senha suficientemente longa")));
+    }
+
+    [Fact]
+    public async Task AdminTemporarioPreservaContaExistente()
+    {
+        await using var provider = await BancoExclusivo();
+        using (var scope = provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SupportAtosDbContext>();
+            db.Usuarios.Add(Usuario.Criar("Existente", "existente@example.com", null, PapelUsuario.Admin));
+            await db.SaveChangesAsync();
+        }
+        await new TemporarioAdminDemonstracao(provider.GetRequiredService<IServiceScopeFactory>()).StartAsync(default);
+        using var check = provider.CreateScope();
+        var existing = await check.ServiceProvider.GetRequiredService<SupportAtosDbContext>().Usuarios.SingleAsync();
+        Assert.Equal("existente@example.com", existing.Email);
+        Assert.Null(existing.Credencial);
+    }
     private sealed class AmbienteTeste(string nome) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = nome;
