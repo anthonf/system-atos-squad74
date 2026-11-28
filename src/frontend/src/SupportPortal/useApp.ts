@@ -2,18 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { chamadoDtoParaTicket, consultarChamado, listarChamados } from '../api';
-import { getAuthState, logout as logoutSession, restoreSession, subscribeAuth } from '../auth';
+import { getAuthState, getAuthEpoch, getTokenVersion, logout as logoutSession, restoreSession, subscribeAuth } from '../auth';
+import { usePeriodicRevalidation } from '../hooks/usePeriodicRevalidation';
 import type { Lang } from '../i18n';
-import i18n, { LANGS } from '../i18n';
+import { LANGS } from '../i18n';
 import { notifyApiError } from '../notify';
 import { ApiError } from '../http';
 import { buildTheme } from '../theme';
-import type { AppNotification, Session, ThemeMode, Ticket } from '../types';
+import { useAccessibility } from '../accessibility';
+import type { Session, ThemeMode, Ticket } from '../types';
 
 export interface TicketDetailRouteProps {
   tickets: Ticket[];
   session: Session;
   onUpdate: (ticket: Ticket) => void;
+  onDenied: (id: string) => void;
 }
 
 export function useApp() {
@@ -30,7 +33,8 @@ export function useApp() {
     changeTheme(mode);
     try { localStorage.setItem('atos.theme', mode); } catch { /* Storage may be disabled. */ }
   };
-  const theme = useMemo(() => buildTheme(themeMode), [themeMode]);
+  const accessibility = useAccessibility();
+  const theme = useMemo(() => buildTheme(themeMode, accessibility.contrast, accessibility.size), [themeMode, accessibility.contrast, accessibility.size]);
 
   const { session, status: authStatus } = useSyncExternalStore(subscribeAuth, getAuthState);
   useEffect(() => { void restoreSession(); }, []);
@@ -38,42 +42,61 @@ export function useApp() {
   const [ticketsLoading, setTicketsLoading] = useState(true);
   const [ticketsError, setTicketsError] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [showNewTicket, setShowNewTicket] = useState(false);
-  const unreadCount = notifications.filter((n) => !n.lida).length;
 
-  const carregarChamados = useCallback(async () => {
+  const carregarSeq = useRef(0);
+
+  const carregarChamados = useCallback(async (silencioso = false, signal?: AbortSignal) => {
     if (!session) return;
-    setTicketsLoading(true);
-    setTicketsError(false);
+    const seq = ++carregarSeq.current;
+    const epochNoInicio = getAuthEpoch();
+    const versaoNoInicio = getTokenVersion();
+    if (!silencioso) {
+      setTicketsLoading(true);
+      setTicketsError(false);
+    }
     try {
       const filtros = session.role === 'cliente' && session.grupoEmpresaId
         ? { grupoEmpresaId: session.grupoEmpresaId }
         : {};
-      const lista = await listarChamados(filtros);
+      const lista = await listarChamados(filtros, { signal });
+      // Proteção contra estado obsoleto: ignora respostas de requisições
+      // iniciadas antes de desmontagem, troca de rota ou troca de sessão.
+      if (signal?.aborted || seq !== carregarSeq.current) return;
+      if (getAuthEpoch() !== epochNoInicio || getTokenVersion() !== versaoNoInicio) return;
       setTickets(lista.map((dto) => chamadoDtoParaTicket(dto, session)));
     } catch (error) {
-      setTicketsError(true);
-      notifyApiError(error, tr('tickets.loadError'));
+      if (signal?.aborted || (error as DOMException).name === 'AbortError') return;
+      if (seq !== carregarSeq.current) return;
+      if (getAuthEpoch() !== epochNoInicio || getTokenVersion() !== versaoNoInicio) return;
+      if (!silencioso) {
+        setTicketsError(true);
+        notifyApiError(error, tr('tickets.loadError'));
+      }
     } finally {
-      setTicketsLoading(false);
+      if (!silencioso && seq === carregarSeq.current) setTicketsLoading(false);
     }
   }, [session, tr]);
 
+  const revalidarLista = location.pathname === '/chamados' || location.pathname === '/relatorios';
   useEffect(() => {
     if (!session) { setTickets([]); setTicketsLoading(false); return; }
-    void carregarChamados();
-  }, [session, carregarChamados]);
+    if (!revalidarLista) return;
+    const controller = new AbortController();
+    void carregarChamados(false, controller.signal);
+    return () => controller.abort();
+  }, [session, carregarChamados, revalidarLista]);
 
-  const markAllRead = () => setNotifications((prev) => prev.map((n) => ({ ...n, lida: true })));
-  const markOneRead = (id: number) => setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, lida: true } : n)));
+  const revalidarChamados = useCallback((signal: AbortSignal) => carregarChamados(true, signal), [carregarChamados]);
+  usePeriodicRevalidation(revalidarChamados, Boolean(session) && revalidarLista);
+
 
   const updateTicket = useCallback((updated: Ticket) => setTickets((prev) => prev.some((t) => t.id === updated.id)
     ? prev.map((t) => (t.id === updated.id ? updated : t))
     : [...prev, updated]), []);
+  const removeTicket = useCallback((id: string) => setTickets((prev) => prev.filter((t) => t.id !== id)), []);
   const createTicket = (t: Ticket) => {
     setTickets((prev) => [t, ...prev]);
-    setNotifications((prev) => [{ id: Date.now(), texto: i18n.t('notifications.ticketRegistered', { id: t.id }), data: i18n.t('notifications.now'), lida: false }, ...prev]);
     setShowNewTicket(false);
   };
   const login = (_session: Session) => {
@@ -98,6 +121,7 @@ export function useApp() {
     location,
     navigate,
     activationSuccess,
+    accessibility,
     themeMode,
     setThemeMode,
     theme,
@@ -107,14 +131,11 @@ export function useApp() {
     ticketsLoading,
     ticketsError,
     carregarChamados,
+    removeTicket,
     mobileNavOpen,
     setMobileNavOpen,
-    notifications,
     showNewTicket,
     setShowNewTicket,
-    unreadCount,
-    markAllRead,
-    markOneRead,
     updateTicket,
     createTicket,
     login,
@@ -123,34 +144,78 @@ export function useApp() {
   };
 }
 
-export function useTicketDetailRoute({ tickets, session, onUpdate }: TicketDetailRouteProps) {
+export function useTicketDetailRoute({ tickets, session, onUpdate, onDenied }: TicketDetailRouteProps) {
   const { t: tr } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
-  const recarregar = useCallback(async () => {
+  const carregarSeq = useRef(0);
+
+  const carregar = useCallback(async (silencioso = false, signal?: AbortSignal) => {
     if (!id) return;
-    setLoading(true);
-    setError(false);
-    setNotFound(false);
+    const seq = ++carregarSeq.current;
+    const epochNoInicio = getAuthEpoch();
+    const versaoNoInicio = getTokenVersion();
+    if (!silencioso) {
+      setLoading(true);
+      setError(false);
+      setNotFound(false);
+    }
     try {
-      const detalhe = await consultarChamado(id);
+      const detalhe = await consultarChamado(id, { signal });
+      // Proteção contra estado obsoleto: ignora respostas de requisições
+      // iniciadas antes de desmontagem, troca de rota ou troca de sessão.
+      if (signal?.aborted || seq !== carregarSeq.current) return;
+      if (getAuthEpoch() !== epochNoInicio || getTokenVersion() !== versaoNoInicio) return;
       onUpdate(chamadoDtoParaTicket(detalhe.chamado, session, detalhe.interacoes));
     } catch (err) {
-      setNotFound(err instanceof ApiError && err.status === 404);
-      setError(!(err instanceof ApiError && err.status === 404));
-      notifyApiError(err, tr('detail.loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [id, session, onUpdate, tr]);
+      if (signal?.aborted || (err as DOMException).name === 'AbortError') return;
+      if (seq !== carregarSeq.current) return;
+      if (getAuthEpoch() !== epochNoInicio || getTokenVersion() !== versaoNoInicio) return;
 
-  useEffect(() => { void recarregar(); }, [recarregar]);
+      const negado = err instanceof ApiError && (err.status === 403 || err.status === 404);
+      if (negado) {
+        // Perdeu o acesso (reatribuição, desatribuição, grupo ou remoção):
+        // descarta o chamado do estado mesmo em revalidação silenciosa para
+        // não continuar exibindo dados antigos.
+        setNotFound(true);
+        setError(false);
+        onDenied(id);
+        if (!silencioso) notifyApiError(err, tr('detail.loadError'));
+        return;
+      }
+
+      if (!silencioso) {
+        setNotFound(false);
+        setError(true);
+        notifyApiError(err, tr('detail.loadError'));
+      }
+    } finally {
+      if (!silencioso && seq === carregarSeq.current) setLoading(false);
+    }
+  }, [id, session, onUpdate, onDenied, tr]);
+
+  const recarregar = useCallback(() => carregar(), [carregar]);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    void carregar(false, controller.signal);
+    return () => controller.abort();
+  }, [id, carregar]);
+  const revalidarDetalhe = useCallback((signal: AbortSignal) => carregar(true, signal), [carregar]);
+  usePeriodicRevalidation(revalidarDetalhe, Boolean(id));
 
   const ticket = tickets.find((x) => x.id === id);
-  const canView = Boolean(ticket && (session.role !== 'cliente' || (session.grupoEmpresaId != null && ticket.grupoEmpresaId === session.grupoEmpresaId)));
+  // Defesa adicional de interface; a autorização efetiva é feita pela API.
+  const canView = Boolean(ticket && (
+    session.role === 'cliente'
+      ? session.grupoEmpresaId != null && ticket.grupoEmpresaId === session.grupoEmpresaId
+      : session.role === 'agente'
+        ? ticket.agenteId === session.usuarioId
+        : true
+  ));
   const backToList = () => navigate('/chamados');
   return { ticket, canView, loading, error, notFound, recarregar, backToList };
 }

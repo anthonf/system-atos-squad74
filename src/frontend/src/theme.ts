@@ -7,17 +7,28 @@ declare module '@mui/material/styles' {
   interface ThemeOptions { atos?: AtosTheme }
 }
 
-export function buildTheme(mode: ThemeMode) {
-  const t = TOKENS[mode];
+export function buildTheme(mode: ThemeMode, highContrast = false, fontSize = 100) {
+  const scale = fontSize / 100;
+  const base = TOKENS[mode];
+  const t = highContrast ? {
+    ...base, brandPrimary: '#ffff00', brandPrimaryEnd: '#ffff00', brandPrimaryHover: '#ffff99',
+    brandText: '#ffff00', brandSoft: '#333300', brandPrimaryStrong: '#ffff00',
+    onBrand: '#000000', surfaceCanvas: '#000000', surfaceSoft: '#000000', surfaceBase: '#000000',
+    surfaceAlt: '#000000', borderSubtle: '#ffffff', borderDefault: '#ffffff', borderStrong: '#ffffff',
+    inputBorder: '#ffffff', textPrimary: '#ffffff', textSecondary: '#ffffff', textMuted: '#ffffff',
+    iconMuted: '#ffffff', menuGradient: '#000000', menuText: '#ffffff', tableHeaderBg: '#222222',
+    tableRowAlt: '#111111', scrollbarThumb: '#ffffff', successText: '#aaffaa', warningText: '#ffff00',
+    errorText: '#ffaaaa', infoText: '#aaddff', purpleText: '#e3b8ff',
+  } : base;
   return createTheme({
     palette: {
-      mode,
-      // primary.main = vinho legível como texto/ícone no tema atual (claro: vinho escuro; escuro: vinho claro).
+      mode: highContrast ? 'dark' : mode,
+      // primary.main = cor da marca legível como texto/ícone/foco no tema atual (DS: brand.primary).
       // O preenchimento dos botões vem de brandPrimary (ver MuiButton.containedPrimary).
-      primary: { main: t.brandText, dark: t.brandPrimaryHover, contrastText: t.primaryContrastText },
+      primary: { main: t.brandText, dark: t.brandPrimaryHover, contrastText: highContrast ? '#000000' : mode === 'light' ? t.onBrand : '#1a1a1a' },
       secondary: { main: t.brandPrimaryStrong },
       error: { main: t.error },
-      warning: { main: t.warning },
+      warning: { main: t.warningText },
       info: { main: t.info },
       success: { main: t.success },
       background: { default: t.surfaceCanvas, paper: t.surfaceBase },
@@ -25,17 +36,28 @@ export function buildTheme(mode: ThemeMode) {
       divider: t.borderSubtle,
     },
     shape: { borderRadius: RADIUS },
-    typography: { ...TYPOGRAPHY, caption: { ...TYPOGRAPHY.caption, color: t.textMuted } },
+    typography: {
+      ...TYPOGRAPHY,
+      h1: { ...TYPOGRAPHY.h1, fontSize: TYPOGRAPHY.h1.fontSize * scale },
+      h2: { ...TYPOGRAPHY.h2, fontSize: TYPOGRAPHY.h2.fontSize * scale },
+      h3: { ...TYPOGRAPHY.h3, fontSize: TYPOGRAPHY.h3.fontSize * scale },
+      body1: { ...TYPOGRAPHY.body1, fontSize: TYPOGRAPHY.body1.fontSize * scale },
+      body2: { ...TYPOGRAPHY.body2, fontSize: TYPOGRAPHY.body2.fontSize * scale },
+      caption: { ...TYPOGRAPHY.caption, fontSize: TYPOGRAPHY.caption.fontSize * scale, color: t.textMuted },
+      overline: { ...TYPOGRAPHY.overline, fontSize: TYPOGRAPHY.overline.fontSize * scale },
+      button: { ...TYPOGRAPHY.button, fontSize: TYPOGRAPHY.button.fontSize * scale },
+    },
     // Tokens extras do design system que não existem na paleta do MUI.
     atos: {
       ...t,
       tones: {
-        info: { fg: t.info, bg: t.infoBg },
-        warning: { fg: t.warning, bg: t.warningBg },
-        error: { fg: t.error, bg: t.errorBg },
-        success: { fg: t.success, bg: t.successBg },
-        purple: { fg: t.purple, bg: t.purpleBg },
-        muted: { fg: t.textMuted, bg: t.borderSubtle },
+        // Badge = texto (variante AA) sobre fundo translúcido statusBg.*
+        info: { fg: t.infoText, bg: t.infoBg },
+        warning: { fg: t.warningText, bg: t.warningBg },
+        error: { fg: t.errorText, bg: t.errorBg },
+        success: { fg: t.successText, bg: t.successBg },
+        purple: { fg: t.purpleText, bg: t.purpleBg },
+        muted: { fg: t.textSecondary, bg: t.borderSubtle },
       },
     },
     components: {
@@ -60,16 +82,14 @@ export function buildTheme(mode: ThemeMode) {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           root: { minHeight: 40, paddingInline: 16 },
+          // DS: ação principal = brand.primary (sólido), hover = brand.primaryHover.
           containedPrimary: {
-            color: t.onBrand,
-            background: `linear-gradient(100deg, ${t.brandPrimary}, ${t.brandPrimaryEnd})`,
-            boxShadow: `0 6px 18px ${t.brandPrimaryShadow}`,
-            transition: 'transform .16s ease, box-shadow .16s ease, background .16s ease',
-            '&:hover': { background: t.brandPrimaryHover, '@media (prefers-reduced-motion: no-preference)': { transform: 'translateY(-1px)' }, boxShadow: `0 10px 24px ${t.brandPrimaryShadow}` },
+            color: t.onBrand, background: t.brandPrimary,
+            '&:hover': { background: t.brandPrimaryHover },
             '&.Mui-disabled': { opacity: 0.7, color: t.onBrand },
           },
           outlined: {
-            borderColor: t.borderStrong, color: t.textPrimary,
+            borderColor: t.inputBorder, color: t.textPrimary,
             '&:hover': { borderColor: t.brandText, background: t.brandSoft },
           },
           text: { '&:hover': { background: t.brandSoft } },
@@ -80,20 +100,22 @@ export function buildTheme(mode: ThemeMode) {
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            background: t.surfaceAlt, fontSize: 13,
-            '& fieldset': { borderColor: t.borderStrong },
+            background: t.surfaceAlt, fontSize: 13 * scale,
+            '& fieldset': { borderColor: t.inputBorder },
             '&:hover fieldset': { borderColor: `${t.textSecondary} !important` },
             '&.Mui-focused fieldset': { borderColor: `${t.brandText} !important`, borderWidth: 2 },
             '&.Mui-focused': { boxShadow: `0 0 0 3px ${t.brandSoft}` },
           },
         },
       },
-      MuiInputLabel: { styleOverrides: { root: { fontSize: 13 } } },
+      MuiInputLabel: { styleOverrides: { root: { fontSize: 13 * scale } } },
+      MuiFormHelperText: { styleOverrides: { root: { fontSize: 11 * scale, fontWeight: 400 } } }, // texto auxiliar sob o input
       // Campos obrigatórios: asterisco vermelho no rótulo (padrão do projeto).
       MuiFormLabel: { styleOverrides: { asterisk: { color: t.error, '&.Mui-error': { color: t.error } } } },
-      MuiChip: { styleOverrides: { root: { fontWeight: 600, fontSize: 12 }, outlined: { borderColor: t.borderStrong } } },
-      MuiTableCell: { styleOverrides: { root: { borderColor: t.borderSubtle, fontSize: 13 } } },
-      MuiTab: { styleOverrides: { root: { minHeight: 40, fontSize: 13 } } },
+      MuiChip: { styleOverrides: { root: { fontWeight: 600, fontSize: 12 * scale }, outlined: { borderColor: t.inputBorder } } },
+      MuiTableCell: { styleOverrides: { root: { borderColor: t.borderSubtle, fontSize: 13 * scale }, head: { backgroundColor: t.tableHeaderBg, fontWeight: 600 } } },
+      MuiTableRow: { styleOverrides: { root: { '&:nth-of-type(even)': { backgroundColor: t.tableRowAlt } } } },
+      MuiTab: { styleOverrides: { root: { minHeight: 40, fontSize: 13 * scale } } },
       MuiTabs: { styleOverrides: { indicator: { height: 2 } } },
       MuiTooltip: { defaultProps: { arrow: true } },
       MuiDialog: { styleOverrides: { paper: { borderRadius: 14 } } },

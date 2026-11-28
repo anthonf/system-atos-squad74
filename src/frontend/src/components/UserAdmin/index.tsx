@@ -1,3 +1,8 @@
+import { useMemo, useState } from 'react';
+import TableGrid, { type TableGridColumn } from '../TableGrid';
+import Options from '../Options';
+import EspecialidadesDialog from './EspecialidadesDialog';
+import type { FuncionarioListaDto } from '../../api';
 import { PAPEIS, useApp, type UserForm } from './useApp';
 // Administração: cadastro de funcionários internos (POST /api/usuarios).
 // Nesta tela, Admin, Supervisor e Agente são cadastrados sem grupo de empresa
@@ -11,11 +16,6 @@ import {
   MenuItem,
   Paper,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
@@ -43,16 +43,29 @@ export default function UserAdmin() {
     dismissInvite,
   } = useApp();
 
+  const [search, setSearch] = useState('');
+  const [agente, setAgente] = useState<FuncionarioListaDto | null>(null);
+  const filtered = useMemo(() => funcionarios.filter((f) =>
+    `${f.nome} ${f.email}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [funcionarios, search]);
+  const columns: TableGridColumn<FuncionarioListaDto>[] = [
+    { id: 'nome', header: t('users.name'), sortValue: (f) => f.nome, render: (f) => f.nome },
+    { id: 'email', header: t('users.email'), sortValue: (f) => f.email, render: (f) => f.email },
+    { id: 'papel', header: t('users.role'), sortValue: (f) => t(`users.roles.${f.papel}`), render: (f) => t(`users.roles.${f.papel}`) },
+    { id: 'especialidades', header: t('specialties.column'), render: (f) => f.papel === 'Agente' ? <Button onClick={() => setAgente(f)}>{t('specialties.edit')}</Button> : null },
+    { id: 'situacao', header: t('users.credentialStatus'), sortValue: (f) => t(`users.credentialStates.${f.situacao}`), render: (f) => t(`users.credentialStates.${f.situacao}`) },
+  ];
+
   return (
-    <Box sx={{ maxWidth: 520 }}>
+    <Box sx={{ maxWidth: 1152 }}>
       <Box sx={{ mb: 3.5 }}>
         <Eyebrow>{t('users.eyebrow')}</Eyebrow>
         <Typography variant="h1">{t('users.title')}</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>{t('users.subtitle')}</Typography>
       </Box>
 
+      {agente && <EspecialidadesDialog key={agente.id} agente={agente} close={() => setAgente(null)} />}
       <Stack spacing={2.5}>
-        <Paper variant="outlined" component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ p: 2.5 }}>
+        <Paper variant="outlined" component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ p: 2.5, maxWidth: 520 }}>
           <Typography variant="h2" sx={{ mb: 2 }}>{t('users.newUser')}</Typography>
           <Stack spacing={2}>
             <FormTextField<UserForm> name="nome" control={control} required fullWidth size="small" autoComplete="off"
@@ -118,28 +131,10 @@ export default function UserAdmin() {
               ) : funcionarios.length === 0 ? (
                 <Typography color="text.secondary">{t('users.funcionariosVazios')}</Typography>
               ) : (
-                <Table size="small" aria-label="funcionarios">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t('users.name')}</TableCell>
-                      <TableCell>{t('users.email')}</TableCell>
-                      <TableCell align="right">{t('users.role')}</TableCell>
-                      <TableCell align="center">{t('users.credentialStatus')}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {funcionarios.map((f) => (
-                      <TableRow key={f.id} sx={{ borderBottom: '1px solid #eaeaea' }}>
-                        <TableCell component="td">{f.nome}</TableCell>
-                        <TableCell>{f.email}</TableCell>
-                        <TableCell align="right">{t(`users.roles.${f.papel}`)}</TableCell>
-                        <TableCell align="center">
-                          <span style={{ textTransform: 'capitalize' }}>{t(`users.credentialStates.${f.situacao}`)}</span>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <>
+                  <Options search={{ value: search, onChange: setSearch, placeholder: t('users.searchPlaceholder'), ariaLabel: t('users.searchAria') }} />
+                  <TableGrid rows={filtered} columns={columns} getRowId={(f) => String(f.id)} ariaLabel="funcionarios" resetPageKey={search} />
+                </>
               )}
 
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>

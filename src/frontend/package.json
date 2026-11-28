@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit",
     "type-check": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -22,6 +21,7 @@
     "@mui/material": "^5.16.7",
     "@mui/x-date-pickers": "^7.18.0",
     "dayjs": "^1.11.13",
+    "exceljs-community": "^4.6.1",
     "i18next": "^23.15.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

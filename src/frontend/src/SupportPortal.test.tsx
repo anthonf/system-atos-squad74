@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { consultarChamado, listarChamados, chamadoDtoParaTicket } from './api';
 import { ApiError } from './http';
 import { ticketFixture } from './test/fixtures';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Session } from './types';
 import i18n from './i18n';
@@ -13,6 +13,8 @@ const auth = vi.hoisted(() => ({
   state: { status: 'restoring', session: null as Session | null },
   listeners: new Set<() => void>(),
   restore: vi.fn(),
+  epoch: 0,
+  version: 0,
 }));
 vi.mock('./auth', () => ({
   getAuthState: () => auth.state,
@@ -20,6 +22,8 @@ vi.mock('./auth', () => ({
   restoreSession: auth.restore,
   logout: vi.fn(),
   ativarFuncionario: vi.fn(),
+  getAuthEpoch: () => auth.epoch,
+  getTokenVersion: () => auth.version,
 }));
 vi.mock('./components/Login', () => ({ default: () => <div>Login público</div> }));
 vi.mock('./components/Layout', () => ({ Sidebar: () => <div>Menu protegido</div>, TopBar: () => null }));
@@ -31,13 +35,26 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 vi.mock('./components/Reports', () => ({ default: () => null }));
 vi.mock('./components/UserAdmin', () => ({ default: () => <div>Admin protegido</div> }));
+vi.mock('./components/SlaAdmin', () => ({ default: () => <div>SLA administrativo protegido</div> }));
 beforeEach(async () => {
   await i18n.changeLanguage('pt');
   auth.state = { status: 'restoring', session: null };
+  auth.epoch = 0;
+  auth.version = 0;
   auth.listeners.clear(); auth.restore.mockClear();
   vi.mocked(listarChamados).mockResolvedValue([]);
   vi.mocked(consultarChamado).mockReset().mockRejectedValue(new ApiError('Inexistente', 404));
   vi.mocked(chamadoDtoParaTicket).mockReturnValue(ticketFixture());
+});
+
+it.each(['cliente', 'agente', 'supervisor', 'admin'] as const)('restringe /sla ao administrador: %s', async role => {
+  auth.state = { status: 'authenticated', session: { usuarioId: 1, role, nome: 'Usuário', empresa: null } };
+  render(<MemoryRouter initialEntries={['/sla']}><SupportPortal /></MemoryRouter>);
+  if (role === 'admin') expect(await screen.findByText('SLA administrativo protegido')).toBeInTheDocument();
+  else {
+    expect(await screen.findByText('Chamados protegidos')).toBeInTheDocument();
+    expect(screen.queryByText('SLA administrativo protegido')).not.toBeInTheDocument();
+  }
 });
 
 it.each([0, 500, 503])('mantém a rota após erro %s sem cache e permite nova tentativa', async (status) => {
@@ -102,4 +119,59 @@ it('exibe ativacao mesmo com restauracao pendente', async () => {
   render(<MemoryRouter initialEntries={['/ativar#token=convite']}><SupportPortal /></MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Defina sua primeira senha' })).toBeInTheDocument();
   expect(screen.queryByText('Login público')).not.toBeInTheDocument();
+});
+
+it.each(['/chamados', '/chamados/AC-2026-00214'])(
+  'polling aguarda a requisicao e cancela ao desmontar em %s', async (path) => {
+    vi.useFakeTimers();
+    let unmount = () => {};
+    try {
+      auth.state = { status: 'authenticated', session: { usuarioId: 1, role: 'admin', nome: 'Equipe', empresa: null } };
+      vi.mocked(listarChamados).mockResolvedValue(path === '/chamados' ? [] : [{} as never]);
+      vi.mocked(consultarChamado).mockResolvedValue({ chamado: {} as never, interacoes: [] });
+      const rendered = render(<MemoryRouter initialEntries={[path]}><SupportPortal /></MemoryRouter>);
+      unmount = rendered.unmount;
+      await act(async () => {});
+      vi.mocked(chamadoDtoParaTicket).mockClear();
+      const consulta = path === '/chamados' ? vi.mocked(listarChamados) : vi.mocked(consultarChamado);
+      consulta.mockClear();
+      let resolver = (_value: unknown) => {};
+      const pendente = new Promise<never>((resolve) => { resolver = (value) => resolve(value as never); });
+      consulta.mockReturnValue(pendente);
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      const signal = consulta.mock.calls[0][1]?.signal;
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      expect(consulta).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(signal?.aborted).toBe(true);
+      await act(async () => { resolver(path === '/chamados' ? [{}] : { chamado: {}, interacoes: [] }); });
+      expect(chamadoDtoParaTicket).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it('cancela a lista inicial ao navegar para o detalhe e ignora sua resposta antiga', async () => {
+  auth.state = { status: 'authenticated', session: { usuarioId: 1, role: 'admin', nome: 'Equipe', empresa: null } };
+  let resolver = (_value: unknown) => {};
+  vi.mocked(listarChamados).mockReturnValue(new Promise((resolve) => { resolver = value => resolve(value as never); }));
+  vi.mocked(listarChamados).mockClear();
+  vi.mocked(chamadoDtoParaTicket).mockClear();
+  vi.mocked(consultarChamado).mockResolvedValue({ chamado: {} as never, interacoes: [] });
+  function Navegar() {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate('/chamados/AC-2026-00214')}>Navegar para detalhe</button>;
+  }
+  const view = render(<MemoryRouter initialEntries={['/chamados']}><Navegar /><SupportPortal /></MemoryRouter>);
+  await act(async () => {});
+  const signal = vi.mocked(listarChamados).mock.calls[0][1]?.signal;
+  fireEvent.click(screen.getByRole('button', { name: 'Navegar para detalhe' }));
+  expect(await screen.findByText('Detalhe carregado')).toBeInTheDocument();
+  expect(signal?.aborted).toBe(true);
+  vi.mocked(chamadoDtoParaTicket).mockClear();
+  await act(async () => { resolver([{}]); });
+  expect(chamadoDtoParaTicket).not.toHaveBeenCalled();
+  view.unmount();
 });

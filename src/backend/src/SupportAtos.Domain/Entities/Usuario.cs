@@ -27,6 +27,8 @@ public partial class Usuario
 
     public ICollection<SessaoAutenticacao> SessoesAutenticacao { get; private set; } = new List<SessaoAutenticacao>();
 
+    public ICollection<UsuarioEspecialidade> Especialidades { get; private set; } = new List<UsuarioEspecialidade>();
+
     public ICollection<Chamado> Chamados { get; private set; } = new List<Chamado>();
 
     public ICollection<Interacao> Interacoes { get; private set; } = new List<Interacao>();

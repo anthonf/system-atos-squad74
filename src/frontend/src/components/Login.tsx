@@ -1,9 +1,9 @@
-// Tela de login única. Existem dois tipos de conta (administrador e membro da equipe); o perfil vem da conta, não de uma aba.
+// Tela de login com fundo animado, mantendo a autenticação real e o fluxo de ativação existentes.
 import React, { useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, InputAdornment, Link, Paper, Stack, Typography,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -15,6 +15,7 @@ import { notifyApiError } from '../notify';
 import FormTextField from './form/FormTextField';
 import LanguageSwitcher from './LanguageSwitcher';
 import { BrandMark, Eyebrow } from './ui';
+import AnimatedBackground from './Login/AnimatedBackground';
 import type { Session, ThemeMode } from '../types';
 
 const loginSchema = yup.object({
@@ -33,7 +34,8 @@ interface LoginScreenProps {
 
 export default function LoginScreen({ onLogin, themeMode, setThemeMode, activationSuccess = false }: LoginScreenProps) {
   const { t } = useTranslation();
-  const { atos } = useTheme();
+  const theme = useTheme();
+  const { atos } = theme;
   const [loading, setLoading] = useState(false);
   const [showSenha, setShowSenha] = useState(false);
 
@@ -50,54 +52,60 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
     finally { setLoading(false); }
   };
 
+  const glass = (opacity: number) => alpha(atos.surfaceBase, opacity);
   const fieldSx = {
-    '& .MuiOutlinedInput-root': { borderRadius: '14px', bgcolor: atos.surfaceAlt },
-    '& .MuiOutlinedInput-input': { py: '18px', px: '20px', fontSize: 16 },
+    '& .MuiOutlinedInput-root': { borderRadius: '16px', bgcolor: alpha(atos.textPrimary, 0.035) },
+    '& .MuiOutlinedInput-input': { py: '14px', px: '16px', fontSize: 16 },
   };
 
   return (
     <Box sx={{
-      minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      px: { xs: 1.5, sm: 3 }, pt: { xs: 12, sm: 10 }, pb: 5, bgcolor: 'background.default', position: 'relative',
+      position: 'relative', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
+      display: 'flex', flexDirection: 'column', bgcolor: 'background.default', overflow: 'hidden',
     }}>
-      {/* Barra superior em fluxo (flex): marca, idioma e tema nunca se sobrepõem, mesmo em 320 px. */}
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} flexWrap="wrap" useFlexGap
-        sx={{ position: 'absolute', top: 16, left: 16, right: 16 }}>
-        <BrandMark onDark={themeMode === 'dark'} width={110} />
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ ml: 'auto' }}>
-          <LanguageSwitcher />
-          <Button size="small" variant="outlined" onClick={() => setThemeMode(themeMode === 'light' ? 'dark' : 'light')}
-            startIcon={themeMode === 'light' ? <DarkModeOutlined /> : <LightModeOutlined />}
-            aria-label={t('login.themeToggleAria')}
-            sx={{ borderRadius: 9, minHeight: 32, fontSize: 12, bgcolor: 'background.paper' }}>
+      <AnimatedBackground />
+
+      <Stack component="header" direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap spacing={1}
+        sx={{ position: 'relative', zIndex: 2, px: { xs: 2, sm: 4.25 }, py: { xs: 2, sm: 3.25 } }}>
+        <BrandMark onDark={themeMode === 'dark'} width={150} />
+        <Stack direction="row" alignItems="center" spacing={1.25}>
+          <Box sx={{ bgcolor: glass(0.7), backdropFilter: 'blur(8px)', borderRadius: 1 }}><LanguageSwitcher /></Box>
+          <Button variant="outlined" onClick={() => setThemeMode(themeMode === 'light' ? 'dark' : 'light')}
+            startIcon={themeMode === 'light' ? <DarkModeOutlined /> : <LightModeOutlined />} aria-label={t('login.themeToggleAria')}
+            sx={{ borderRadius: 999, height: 40, px: 2.25, fontSize: 13, bgcolor: glass(0.6), backdropFilter: 'blur(8px)' }}>
             {themeMode === 'light' ? t('login.themeDark') : t('login.themeLight')}
           </Button>
         </Stack>
       </Stack>
 
-      <Box component="main" sx={{ width: 'min(100%, 680px)' }}>
-        <Paper elevation={0} sx={{ borderRadius: { xs: '28px', sm: '40px' }, p: { xs: 3, sm: 7 }, border: 1, borderColor: 'divider', boxShadow: '0 30px 80px rgba(0,0,0,0.08)' }}>
-          <Stack direction="row" alignItems="center" spacing={{ xs: 2, sm: 3 }} sx={{ mb: { xs: 3, sm: 5 } }}>
+      <Box component="main" sx={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', px: { xs: 2, sm: 3 }, pt: 1, pb: 4 }}>
+        <Paper elevation={0} sx={{
+          position: 'relative', overflow: 'hidden', width: 'min(100%, 500px)', p: { xs: '28px 24px', sm: '36px 40px' },
+          borderRadius: { xs: '24px', sm: '28px' }, border: 1, borderColor: 'divider', bgcolor: glass(0.86), backdropFilter: 'blur(28px)',
+          boxShadow: theme.palette.mode === 'dark' ? '0 32px 90px rgba(0,0,0,0.45)' : '0 32px 90px rgba(24,24,30,0.12)',
+        }}>
+          <Box aria-hidden sx={{ position: 'absolute', top: 0, left: '18%', width: '64%', height: '1px', background: `linear-gradient(90deg, transparent, ${alpha(atos.brandText, 0.7)}, transparent)` }} />
+
+          <Stack direction="row" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
             <Box aria-hidden sx={{
-              width: { xs: 56, sm: 68 }, height: { xs: 56, sm: 68 }, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
-              bgcolor: atos.brandPrimary, color: atos.onBrand,
+              width: 52, height: 52, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
+              bgcolor: atos.brandPrimary, color: atos.onBrand, boxShadow: `0 0 0 8px ${alpha(atos.brandPrimary, 0.07)}`,
             }}>
-              <VerifiedUserOutlined sx={{ fontSize: { xs: 26, sm: 30 } }} />
+              <VerifiedUserOutlined sx={{ fontSize: 24 }} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
-              <Eyebrow sx={{ letterSpacing: '0.2em', mb: 0.25 }}>{t('login.eyebrow')}</Eyebrow>
-              <Typography component="h1" sx={{ fontSize: 'clamp(30px, 6vw, 42px)', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+              <Eyebrow sx={{ letterSpacing: '0.2em', mb: 0.5 }}>{t('login.eyebrow')}</Eyebrow>
+              <Typography component="h1" sx={{ fontSize: 'clamp(28px, 4vw, 34px)', fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em' }}>
                 {t('login.welcome')}
               </Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75, fontSize: { xs: 14, sm: 16 } }}>{t('login.subtitle')}</Typography>
+              <Typography color="text.secondary" sx={{ mt: 1, fontSize: 14, lineHeight: 1.4 }}>{t('login.subtitle')}</Typography>
             </Box>
           </Stack>
 
           {activationSuccess && <Alert severity="success" sx={{ mb: 3 }}>{t('activation.success')}</Alert>}
 
           <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Stack spacing={3}>
+            <Stack spacing={2.25}>
               <FormTextField<LoginForm> name="email" control={control} topLabel required fullWidth type="email" autoComplete="username"
                 label={t('login.form.email')} placeholder={t('login.form.emailPlaceholder')} sx={fieldSx} />
               <FormTextField<LoginForm> name="password" control={control} topLabel required fullWidth autoComplete="current-password"
@@ -105,7 +113,7 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
                 InputProps={{
                   endAdornment: (
                     <InputAdornment position="end">
-                      <IconButton aria-label={showSenha ? t('login.form.hidePassword') : t('login.form.showPassword')} onClick={() => setShowSenha((v) => !v)} edge="end">
+                      <IconButton aria-label={showSenha ? t('login.form.hidePassword') : t('login.form.showPassword')} onClick={() => setShowSenha((value) => !value)} edge="end">
                         {showSenha ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                       </IconButton>
                     </InputAdornment>
@@ -121,16 +129,25 @@ export default function LoginScreen({ onLogin, themeMode, setThemeMode, activati
               </Stack>
 
               <Button type="submit" variant="contained" fullWidth disabled={loading} aria-busy={loading}
-                sx={{ minHeight: 68, borderRadius: '14px', fontSize: 18, fontWeight: 700, justifyContent: 'space-between', px: 3.5 }}>
+                sx={{
+                  minHeight: 52, borderRadius: '14px', fontSize: 16, fontWeight: 700, justifyContent: 'space-between', px: 3,
+                  boxShadow: `0 14px 35px ${alpha(atos.brandPrimary, 0.18)}`,
+                  '@media (prefers-reduced-motion: no-preference)': {
+                    transition: 'transform .2s ease, box-shadow .2s ease',
+                    '&:hover': { transform: 'translateY(-2px)', boxShadow: `0 18px 40px ${alpha(atos.brandPrimary, 0.28)}` },
+                    '&:hover .arrow': { transform: 'translateX(4px)' },
+                  },
+                  '& .arrow': { display: 'flex', transition: 'transform .2s ease' },
+                }}>
                 {loading ? <CircularProgress size={22} color="inherit" /> : <VerifiedUserOutlined />}
                 <span>{loading ? t('login.form.submitting') : t('login.form.submit')}</span>
-                {loading ? <Box sx={{ width: 24 }} /> : <ArrowForward />}
+                {loading ? <Box sx={{ width: 24 }} /> : <Box component="span" className="arrow"><ArrowForward /></Box>}
               </Button>
             </Stack>
           </Box>
         </Paper>
 
-        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mt: 3.5, color: 'text.secondary' }}>
+        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mt: 3, color: 'text.secondary', textAlign: 'center' }}>
           <VerifiedUserOutlined sx={{ fontSize: 18 }} aria-hidden />
           <Typography variant="body2" sx={{ color: 'inherit' }}>{t('login.secure')}</Typography>
         </Stack>

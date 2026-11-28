@@ -11,6 +11,7 @@ public class ChamadoConfiguration : IEntityTypeConfiguration<Chamado>
         builder.ToTable("chamado");
 
         builder.HasKey(c => c.Id);
+        builder.Property(c => c.VersaoAtribuicao).HasColumnName("versao_atribuicao").HasDefaultValue(0);
 
         builder.Property(c => c.Id)
             .HasColumnName("id");
@@ -83,6 +84,10 @@ public class ChamadoConfiguration : IEntityTypeConfiguration<Chamado>
         builder.Property(c => c.FechadoEm)
             .HasColumnName("fechado_em")
             .HasColumnType("timestamp");
+
+        builder.Property(c => c.HistoricoSlaCompleto)
+            .HasColumnName("historico_sla_completo")
+            .HasDefaultValue(false);
 
         builder.HasIndex(c => c.UsuarioId);
         builder.HasIndex(c => c.GrupoEmpresaId);

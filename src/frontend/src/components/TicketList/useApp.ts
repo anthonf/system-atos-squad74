@@ -1,13 +1,15 @@
+import type { FilterChip } from '../FilterChips';
+import { useColumnPreferences } from '../ColumnSelector/useApp';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import * as yup from 'yup';
 import type { SlaCategoriaDto } from '../../api';
-import { ApiError, chamadoDtoParaTicket, criarChamado, listarSlaCategorias, TITULO_MAX } from '../../api';
+import { ApiError, chamadoDtoParaTicket, criarChamado, enviarAnexos, listarSlaCategorias, TITULO_MAX } from '../../api';
 import type { Dayjs } from '../../dates';
 import { DATE_FORMAT, dayjs, formatDateTime } from '../../dates';
 import i18n from '../../i18n';
@@ -22,6 +24,7 @@ const newTicketSchema = yup.object({
   produto: yup.string().required('validation.required'),
   categoria: yup.string().required('validation.required'),
   descricao: yup.string().trim().required('validation.required'),
+  anexos: yup.array<File>().default([]),
 });
 export type NewTicketForm = yup.InferType<typeof newTicketSchema>;
 
@@ -42,88 +45,6 @@ export interface TicketListProps {
   onNew: () => void;
 }
 
-interface ActiveFilter { key: string; label: string; clear: () => void }
-
-export function useApp({ tickets, loading, error, onRefresh, role, user, onNew }: TicketListProps) {
-  const { atos } = useTheme();
-  const { t } = useTranslation();
-  const [status, setStatus] = useState<StatusKey | 'todos'>('todos');
-  const [produto, setProduto] = useState('todos');
-  const [q, setQ] = useState('');
-  const [dateFrom, setDateFrom] = useState<Dayjs | null>(null);
-  const [dateTo, setDateTo] = useState<Dayjs | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-
-  const scoped = role === 'cliente' ? tickets.filter((t) => user.grupoEmpresaId != null && t.grupoEmpresaId === user.grupoEmpresaId) : tickets;
-  const filtered = useMemo(() => scoped.filter((x) => {
-    if (status !== 'todos' && x.status !== status) return false;
-    if (produto !== 'todos' && x.produto !== produto) return false;
-    if (q && !`${x.id} ${x.empresa} ${x.categoria} ${x.produto} ${x.assunto || ''}`.toLowerCase().includes(q.toLowerCase())) return false;
-    if (dateFrom && dayjs(x.abertura).isBefore(dateFrom.startOf('day'))) return false;
-    if (dateTo && dayjs(x.abertura).isAfter(dateTo.endOf('day'))) return false;
-    return true;
-  }), [scoped, status, produto, q, dateFrom, dateTo]);
-
-  useEffect(() => { setPage(0); }, [status, produto, q, dateFrom, dateTo]);
-
-  const openCount = scoped.filter(isOpenTicket).length;
-  const inService = scoped.filter((x) => x.status === 'em_andamento').length;
-  const riskCount = scoped.filter(isAtRisk).length;
-  const visible = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
-  const isClient = role === 'cliente';
-  const produtos = useMemo(() => [...new Set(tickets.map((x) => x.produto))].sort(), [tickets]);
-  const canOpen = Boolean(user.grupoEmpresaId) && (isClient || role === 'admin');
-
-  const activeFilters: ActiveFilter[] = [];
-  if (status !== 'todos') activeFilters.push({ key: 'status', label: t(`status.${status}`), clear: () => setStatus('todos') });
-  if (produto !== 'todos') activeFilters.push({ key: 'produto', label: produto, clear: () => setProduto('todos') });
-  if (q) activeFilters.push({ key: 'q', label: `"${q}"`, clear: () => setQ('') });
-  if (dateFrom) activeFilters.push({ key: 'from', label: `${t('tickets.openedFrom')}: ${dateFrom.format(DATE_FORMAT)}`, clear: () => setDateFrom(null) });
-  if (dateTo) activeFilters.push({ key: 'to', label: `${t('tickets.openedTo')}: ${dateTo.format(DATE_FORMAT)}`, clear: () => setDateTo(null) });
-
-  const refresh = useCallback(() => onRefresh(), [onRefresh]);
-
-  const clearFilters = () => { setStatus('todos'); setProduto('todos'); setQ(''); setDateFrom(null); setDateTo(null); };
-  const changeRowsPerPage = (value: number) => { setRowsPerPage(value); setPage(0); };
-
-  return {
-    atos,
-    t,
-    status,
-    setStatus,
-    produto,
-    setProduto,
-    q,
-    setQ,
-    dateFrom,
-    setDateFrom,
-    dateTo,
-    setDateTo,
-    filtersOpen,
-    setFiltersOpen,
-    loading,
-    error,
-    produtos,
-    page,
-    setPage,
-    rowsPerPage,
-    scoped,
-    filtered,
-    openCount,
-    inService,
-    riskCount,
-    visible,
-    isClient,
-    canOpen,
-    activeFilters,
-    refresh,
-    clearFilters,
-    changeRowsPerPage,
-  };
-}
-
 export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -135,10 +56,11 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
   const { control, handleSubmit, setError, setValue, watch, formState: { isSubmitting } } = useForm<NewTicketForm>({
     resolver: yupResolver(newTicketSchema),
     mode: 'onTouched',
-    defaultValues: { titulo: '', produto: PRODUCT_NONE, categoria: '', descricao: '' },
+    defaultValues: { titulo: '', produto: PRODUCT_NONE, categoria: '', descricao: '', anexos: [] },
   });
   const produto = watch('produto');
   const titulo = watch('titulo');
+  const anexos = watch('anexos') ?? [];
 
   const carregarOpcoes = () => {
     setCarregando(true);
@@ -160,6 +82,13 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
   const onSubmit = async (data: NewTicketForm) => {
     try {
       const criado = await criarChamado({ titulo: data.titulo, produto: data.produto, categoria: data.categoria, descricao: data.descricao });
+      if (data.anexos.length > 0) {
+        try {
+          await enviarAnexos(criado.codigoPublico, data.anexos);
+        } catch (err) {
+          notifyApiError(err, t('attachments.errors.uploadAfterCreate'));
+        }
+      }
       toast.success(t('newTicket.success', { id: criado.codigoPublico }));
       onCreate(chamadoDtoParaTicket(criado, user));
     } catch (err) {
@@ -172,31 +101,86 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
     }
   };
 
-  return { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, produtos, categorias, onSubmit, carregarOpcoes };
+  return { t, fullScreen, carregando, erroOpcoes, control, handleSubmit, setValue, isSubmitting, titulo, anexos, produtos, categorias, onSubmit, carregarOpcoes };
 }
 
-export function useCustomerInsights({ tickets }: { tickets: Ticket[] }) {
-  const { atos } = useTheme();
-  const { t } = useTranslation();
-  const doing = tickets.filter((x) => ['aberto', 'em_andamento'].includes(x.status)).length;
-  const waiting = tickets.filter((x) => x.status === 'aguardando_cliente').length;
-  const done = tickets.filter((x) => ['resolvido', 'fechado'].includes(x.status)).length;
-  const groups = [
-    { label: t('tickets.insights.inService'), value: doing, color: atos.warning },
-    { label: t('tickets.insights.waitingYou'), value: waiting, color: atos.purple },
-    { label: t('tickets.insights.done'), value: done, color: atos.textMuted },
-  ];
-  const total = Math.max(1, doing + waiting + done);
-  const updates = tickets.slice(0, 2).map((x) => {
-    const last = x.mensagens[x.mensagens.length - 1];
-    const name = last ? last.autor.split(' ')[0] : '';
-    return {
-      id: x.id,
-      titulo: last ? t(last.tipo === 'agente' ? 'tickets.insights.replied' : 'tickets.insights.wrote', { name }) : t('tickets.insights.registered'),
-      quando: formatDateTime(last ? last.data : x.abertura),
-      agente: Boolean(last && last.tipo === 'agente'),
-    };
-  });
+export interface TicketFilters {
+  status: StatusKey | 'todos';
+  produto: string;
+  dateFrom: Dayjs | null;
+  dateTo: Dayjs | null;
+}
 
-  return { atos, t, groups, total, updates };
+export const NO_FILTERS: TicketFilters = { status: 'todos', produto: 'todos', dateFrom: null, dateTo: null };
+
+const TEAM_COLUMNS = ['ticket', 'title', 'company', 'opened', 'priority', 'agent', 'status'];
+const CLIENT_COLUMNS = TEAM_COLUMNS.filter((id) => id !== 'company');
+const REQUIRED_COLUMNS = ['ticket', 'status'];
+const DEFAULT_VISIBLE = ['ticket', 'title', 'company', 'priority', 'agent', 'status']; // "opened" começa oculta
+
+export function useTicketList({ tickets, role, user, loading, onRefresh }: TicketListProps) {
+  const { t } = useTranslation();
+  const isClient = role === 'cliente';
+  const [filters, setFilters] = useState<TicketFilters>(NO_FILTERS);
+  const [q, setQ] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const allColumnIds = isClient ? CLIENT_COLUMNS : TEAM_COLUMNS;
+  const columns = useColumnPreferences('tickets', allColumnIds, REQUIRED_COLUMNS, DEFAULT_VISIBLE.filter((id) => allColumnIds.includes(id)));
+
+  const scoped = isClient ? tickets.filter((x) => user.grupoEmpresaId != null && x.grupoEmpresaId === user.grupoEmpresaId) : tickets;
+
+  const filtered = useMemo(() => scoped.filter((x) => {
+    if (filters.status !== 'todos' && x.status !== filters.status) return false;
+    if (filters.produto !== 'todos' && x.produto !== filters.produto) return false;
+    if (q && !`${x.id} ${x.empresa} ${x.categoria} ${x.produto} ${x.assunto || ''}`.toLowerCase().includes(q.toLowerCase())) return false;
+    if (filters.dateFrom && dayjs(x.abertura).isBefore(filters.dateFrom.startOf('day'))) return false;
+    if (filters.dateTo && dayjs(x.abertura).isAfter(filters.dateTo.endOf('day'))) return false;
+    return true;
+  }), [scoped, filters, q]);
+
+  const stats = {
+    total: scoped.length,
+    open: scoped.filter(isOpenTicket).length,
+    inService: scoped.filter((x) => x.status === 'em_andamento').length,
+    risk: scoped.filter(isAtRisk).length,
+  };
+
+  const chips: FilterChip[] = [];
+  if (filters.status !== 'todos') chips.push({ key: 'status', label: t(`status.${filters.status}`), onRemove: () => setFilters((f) => ({ ...f, status: 'todos' })) });
+  if (filters.produto !== 'todos') chips.push({ key: 'produto', label: filters.produto, onRemove: () => setFilters((f) => ({ ...f, produto: 'todos' })) });
+  if (q) chips.push({ key: 'q', label: `"${q}"`, onRemove: () => setQ('') });
+  if (filters.dateFrom) chips.push({ key: 'from', label: `${t('tickets.openedFrom')}: ${filters.dateFrom.format(DATE_FORMAT)}`, onRemove: () => setFilters((f) => ({ ...f, dateFrom: null })) });
+  if (filters.dateTo) chips.push({ key: 'to', label: `${t('tickets.openedTo')}: ${filters.dateTo.format(DATE_FORMAT)}`, onRemove: () => setFilters((f) => ({ ...f, dateTo: null })) });
+
+  const clearAll = () => { setFilters(NO_FILTERS); setQ(''); };
+  const refresh = () => onRefresh();
+  const produtos = useMemo(() => [...new Set(scoped.map((x) => x.produto))].sort(), [scoped]);
+
+  /** Exporta a lista filtrada em CSV (separador ";" e BOM, para abrir direto no Excel). */
+  const exportCsv = () => {
+    // Neutraliza fórmulas ao abrir conteúdo fornecido por usuários no Excel.
+    const cell = (v: string) => {
+      const safe = /^\s*[=+@-]/.test(v) || /^[\t\r\n]/.test(v) ? `'${v}` : v;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const header = ['id', 'titulo', 'categoria', 'produto', 'empresa', 'prioridade', 'status', 'agente', 'abertura'];
+    const lines = filtered.map((x) => [x.id, x.assunto ?? '', x.categoria, x.produto, x.empresa, t(`priority.${x.prioridade}`), t(`status.${x.status}`), x.agente ?? '', formatDateTime(x.abertura)].map(cell).join(';'));
+    const blob = new Blob(['\uFEFF' + [header.map(cell).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `chamados-${dayjs().format('YYYY-MM-DD')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(t('tickets.exported', { n: filtered.length }));
+  };
+
+  return {
+    isClient, canOpen: Boolean(user.grupoEmpresaId) && (isClient || role === 'admin'),
+    filters, setFilters, q, setQ, filtersOpen, openFilters: () => setFiltersOpen(true), closeFilters: () => setFiltersOpen(false),
+    refreshing: loading, refresh, exportCsv, produtos, columns, allColumnIds, requiredColumnIds: REQUIRED_COLUMNS,
+    scoped, filtered, stats, chips, clearAll,
+    resetPageKey: JSON.stringify([filters.status, filters.produto, q, filters.dateFrom?.valueOf(), filters.dateTo?.valueOf()]),
+  };
 }

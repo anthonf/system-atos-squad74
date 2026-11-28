@@ -17,6 +17,9 @@ public class ResponderChamadoUseCaseTests
             "SA-1", 1, 1, SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4),
             "Portal", "Login", "Chamado de teste");
         chamado.SetIdForTest(1);
+        // Atribuído ao agente padrão dos cenários de equipe.
+        chamado.AtribuirAgente(2, DateTime.UtcNow);
+        chamado.LogsAuditoria.Clear(); // Desconsidera apenas a preparação do cenário.
         return chamado;
     }
 
@@ -54,6 +57,11 @@ public class ResponderChamadoUseCaseTests
         Assert.Equal("Diego Ramos", interacao.UsuarioNome);
         Assert.Equal(PapelUsuario.Agente, interacao.PapelUsuario);
         Assert.Equal("Já estamos verificando.", interacao.Mensagem);
+        var log = Assert.Single(Assert.Single(chamados.Chamados).LogsAuditoria);
+        Assert.Equal("Aberto", log.ValorAnterior);
+        Assert.Equal("EmAndamento", log.ValorNovo);
+        Assert.Equal(interacao.UsuarioId, log.UsuarioId);
+        Assert.Equal(interacao.CriadoEm, log.Data);
     }
 
     [Fact]
@@ -112,6 +120,7 @@ public class ResponderChamadoUseCaseTests
         Assert.Equal(StatusChamado.Aberto, chamado.Status);
         Assert.Equal(PapelUsuario.Cliente, resposta.PapelUsuario);
         Assert.Equal(3, resposta.UsuarioId);
+        Assert.Empty(chamado.LogsAuditoria);
     }
 
     [Fact]

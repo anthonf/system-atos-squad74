@@ -2,7 +2,7 @@
 
 40 cenários lógicos: **14 APROVADOS, 24 REPROVADOS, 2 NÃO VERIFICADOS, 0 BLOQUEADOS**. Foram 44 requisições principais, 35 GETs imediatos de confirmação e 35 GETs finais, totalizando 114 requisições funcionais. Uma sondagem `/health` adicional não entra nessa contagem. INT-04/05/06 reutilizam evidências reais desta bateria; não representam novas aberturas.
 
-A v3 é a única fonte normativa: [documento](../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx). Apenas os negativos de API Key têm HTTP 401 expresso. Outros códigos são observações. Cada JSON contém entradas, respostas, snapshots e diferenças; INT inclui consultas SQL/GETs ou referências aos testes de origem.
+A v3 é a única fonte normativa: [documento](../../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx). Apenas os negativos de API Key têm HTTP 401 expresso. Outros códigos são observações. Cada JSON contém entradas, respostas, snapshots e diferenças; INT inclui consultas SQL/GETs ou referências aos testes de origem.
 
 | ID / cenário | Requisito v3 | Esperado | Obtido / HTTP / SQL | Classificação | Justificativa / evidência |
 |---|---|---|---|---|---|

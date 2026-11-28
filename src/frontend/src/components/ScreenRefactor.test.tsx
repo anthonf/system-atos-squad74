@@ -4,7 +4,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { atribuirChamado, chamadoDtoParaTicket, consultarChamado, listarAgentes, responderChamado } from '../api';
+import { atribuirChamado, chamadoDtoParaTicket, consultarChamado, listarDesatribuicoes, listarAgentes, responderChamado } from '../api';
 import { ApiError } from '../http';
 import { ticketFixture } from '../test/fixtures';
 import { buildTheme } from '../theme';
@@ -15,12 +15,13 @@ import type { Session, ThemeMode } from '../types';
 vi.mock('../api', async (importOriginal) => ({
   ...await importOriginal<typeof import('../api')>(),
   responderChamado: vi.fn(), consultarChamado: vi.fn(), chamadoDtoParaTicket: vi.fn(),
-  listarAgentes: vi.fn(), atribuirChamado: vi.fn(),
+  listarDesatribuicoes: vi.fn(), listarAgentes: vi.fn(), atribuirChamado: vi.fn(),
 }));
 beforeEach(async () => {
   vi.resetAllMocks();
   await i18n.changeLanguage('pt');
   vi.mocked(listarAgentes).mockResolvedValue([]);
+  vi.mocked(listarDesatribuicoes).mockResolvedValue([]);
   vi.mocked(consultarChamado).mockResolvedValue({ chamado: {} as never, interacoes: [] });
   vi.mocked(chamadoDtoParaTicket).mockReturnValue(ticketFixture());
 });

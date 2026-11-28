@@ -16,7 +16,7 @@ public class SlaCategoriaRepository : ISlaCategoriaRepository
 
     public Task<SlaCategoria?> GetByProdutoECategoriaAsync(string produto, string categoria, CancellationToken cancellationToken = default)
         => _context.SlaCategorias
-            .Where(s => s.Produto == produto && s.Categoria == categoria)
+            .Where(s => s.Ativo && s.Produto == produto && s.Categoria == categoria)
             .OrderByDescending(s => s.Prioridade)
             .FirstOrDefaultAsync(cancellationToken);
 

@@ -42,6 +42,12 @@ tools/SupportAtos.TokenMinter/keys/
 *.log
 logs/
 
+# ===== Anexos locais =====
+# Armazenamento físico de anexos em tempo de execução (conteúdos enviados por
+# usuários não são versionados). Ancorado à raiz: não ignora a pasta de
+# código-fonte src/**/Storage/, que contém ArmaisonamentoArquivosLocal.cs.
+/storage/
+
 # ===== NuGet =====
 *.nupkg
 

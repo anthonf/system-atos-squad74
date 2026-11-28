@@ -45,7 +45,7 @@ public class AtribuirAgenteUseCaseTests
             Usuario = FakeCurrentUser.ContextoPadrao with { Papel = papel, UsuarioIdInterno = actorId }
         };
 
-        var useCase = new AtribuirAgenteUseCase(currentUser, chamados, usuarios, new FakeUnitOfWork());
+        var useCase = new AtribuirAgenteUseCase(currentUser, chamados, usuarios, new FakeDistribuicaoRepository(chamados));
         return (useCase, chamados);
     }
 
@@ -70,13 +70,11 @@ public class AtribuirAgenteUseCaseTests
     }
 
     [Fact]
-    public async Task Handle_ComAgente_DevePermitirAutoAtribuicao()
+    public async Task Handle_ComAgente_DeveBloquearAutoAtribuicao()
     {
         var (useCase, _) = await PrepararAsync(PapelUsuario.Agente, actorId: IdAgente);
 
-        var resultado = await useCase.Handle("SA-1", new AtribuirAgenteInput(AgenteId: IdAgente));
-
-        Assert.Equal(IdAgente, resultado.AgenteId);
+        await Assert.ThrowsAsync<ForbiddenException>(() => useCase.Handle("SA-1", new AtribuirAgenteInput(AgenteId: IdAgente)));
     }
 
     [Fact]

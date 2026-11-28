@@ -1,0 +1,9 @@
+.local/
+*.dump
+*.backup
+.env
+*.pfx
+*.key
+*private*.pem
+runner/bin/
+runner/obj/

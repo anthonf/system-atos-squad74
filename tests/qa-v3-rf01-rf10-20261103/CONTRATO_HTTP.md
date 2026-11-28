@@ -1,12 +1,12 @@
 # Contrato HTTP observado × Termo v3
 
-Fonte normativa exclusiva: [Termo v3](../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx), lido integralmente, com critérios nas seções 2.1, 2.5, 4/RF01/RF10, 6.2 e 8. A [revisão anterior](../qa-rf01-20261103/RF01-Revisao-Termo-v3.md) foi consultada como histórico, sem reutilizar expectativas de JWT.
+Fonte normativa exclusiva: [Termo v3](../../Especificacao%20do%20desafio/Termo_Referencia_Residencia_Software.v3.docx), lido integralmente, com critérios nas seções 2.1, 2.5, 4/RF01/RF10, 6.2 e 8. A [revisão anterior](../qa-rf01-20261103/RF01-Revisao-Termo-v3.md) foi consultada como histórico, sem reutilizar expectativas de JWT.
 
 ## Implementação inspecionada — análise estática
 
-`POST /api/chamados`: [ChamadosController](../src/backend/src/SupportAtos.Api/Controllers/ChamadosController.cs) recebe `CriarChamadoInput`. [DTO](../src/backend/src/SupportAtos.Application/DTOs/CriarChamadoInput.cs): `Produto`, `Categoria`, `MensagemInicial`, `Titulo?`, `Descricao?`. Não declara dados de usuário/grupo. O [caso de uso](../src/backend/src/SupportAtos.Application/UseCases/CriarChamadoUseCase.cs) valida produto/categoria/mensagem inicial, procura SLA e usa `ICurrentUser`. [Program](../src/backend/src/SupportAtos.Api/Program.cs) registra [MockCurrentUserProvider](../src/backend/src/SupportAtos.Api/Providers/MockCurrentUserProvider.cs), IDs 4/3; autenticação e autorização estão comentadas. O Swagger descrito no código ainda indica Bearer, diferente da v3.
+`POST /api/chamados`: [ChamadosController](../../src/backend/src/SupportAtos.Api/Controllers/ChamadosController.cs) recebe `CriarChamadoInput`. [DTO](../../src/backend/src/SupportAtos.Application/DTOs/CriarChamadoInput.cs): `Produto`, `Categoria`, `MensagemInicial`, `Titulo?`, `Descricao?`. Não declara dados de usuário/grupo. O [caso de uso](../../src/backend/src/SupportAtos.Application/UseCases/CriarChamadoUseCase.cs) valida produto/categoria/mensagem inicial, procura SLA e usa `ICurrentUser`. [Program](../../src/backend/src/SupportAtos.Api/Program.cs) registra [MockCurrentUserProvider](../src/backend/src/SupportAtos.Api/Providers/MockCurrentUserProvider.cs), IDs 4/3; autenticação e autorização estão comentadas. O Swagger descrito no código ainda indica Bearer, diferente da v3.
 
-`GET /api/chamados/{codigoPublico}` foi usado apenas como confirmação da criação/persistência, sem avaliação de RF02. [DI](../src/backend/src/SupportAtos.Infrastructure/DependencyInjection.cs) lê `ConnectionStrings:DefaultConnection`; o seeder de desenvolvimento não executa em Production. Não foi encontrado serviço de saída HTTP/webhook registrado na inicialização/caminho de criação inspecionado. Não foram configurados serviços externos nem usadas credenciais reais. A API foi chamada somente por loopback.
+`GET /api/chamados/{codigoPublico}` foi usado apenas como confirmação da criação/persistência, sem avaliação de RF02. [DI](../../src/backend/src/SupportAtos.Infrastructure/DependencyInjection.cs) lê `ConnectionStrings:DefaultConnection`; o seeder de desenvolvimento não executa em Production. Não foi encontrado serviço de saída HTTP/webhook registrado na inicialização/caminho de criação inspecionado. Não foram configurados serviços externos nem usadas credenciais reais. A API foi chamada somente por loopback.
 
 Essas constatações estáticas não substituem os testes HTTP/SQL. As falhas reportadas têm evidências de execução nesta bateria.
 
@@ -59,3 +59,14 @@ Os campos de chamado permaneceram iguais. As duas variantes retornaram 201, mas 
 | Código público | Retorno imediato (§2.1). | 35 criações tiveram códigos únicos; todos confirmados por SQL e GET. |
 
 Credenciais foram aleatórias e efêmeras. `X-Api-Key` e `Authorization` aparecem ocultados nas evidências. O nome de configuração `Sso__ApiKey` foi usado porque é o da implementação, sem torná-lo requisito v3. A geração/distribuição de chave ao portal não foi testada.
+
+## Atualização RF11 — contrato observado após implementação
+
+O registro histórico acima permanece como evidência da bateria original. A entrega posterior de anexos usa autenticação JWT da ferramenta (não API Key) e expõe:
+
+| Requisição | Autenticação | Corpo / resposta |
+|---|---|---|
+| `POST /api/chamados/{codigoPublico}/anexos` | `Authorization: Bearer <jwt>` | `multipart/form-data`: `arquivos` (1–5, extensões `.png .jpg .jpeg .gif .webp .pdf .txt .log .csv .docx .xlsx .pptx`, máx. 10 MB/arquivo e 25 MB/envio) e `interacaoId` opcional. `201` com `AnexoDto[]` (sem caminho de storage). |
+| `GET /api/chamados/{codigoPublico}/anexos/{anexoId}` | `Authorization: Bearer <jwt>` | `200` com o arquivo em `attachment`, `Cache-Control: private, no-store`; `404` para anexo de outro grupo, de nota interna para Cliente ou inexistente. |
+
+`Content-Type` enviado no multipart é ignorado: o MIME é derivado da extensão no servidor. Limites adicionais por chamado: 20 arquivos e 50 MB. Erros de tamanho e tipo retornam `413` e `415`; envios acima de 20/minuto por usuário retornam `429`. O upload não dispara webhook. Ver `src/backend/README.md` e `src/frontend/README.md` para configuração e uso no portal.

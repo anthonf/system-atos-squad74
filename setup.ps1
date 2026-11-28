@@ -1,16 +1,25 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param([switch]$CheckOnly, [switch]$ConnectionOnly)
+param([switch]$CheckOnly, [switch]$ConnectionOnly, [switch]$N8nOnly)
 
 . (Join-Path $PSScriptRoot 'scripts/Development.Common.ps1')
+. (Join-Path $PSScriptRoot 'integrations/n8n/Development.N8n.ps1')
 Push-Location $script:RepoRoot
 $previousConnectionEnvironment = Get-ProcessConnectionEnvironment
 $previousDbPort = $env:SUPPORTATOS_DB_PORT
 try {
-    Test-DevelopmentPrerequisites
+    if($ConnectionOnly -and $N8nOnly) {throw 'Use apenas -ConnectionOnly ou -N8nOnly.'}
+    Test-DevelopmentPrerequisites -N8nOnly:$N8nOnly
     if ($CheckOnly) {
-        if (-not (Show-DevelopmentConnectionDiagnostics)) { exit 2 }
+        $ready=$true
+        if(-not $N8nOnly) {$ready=Show-DevelopmentConnectionDiagnostics}
+        if(-not $ConnectionOnly) {if(-not (Show-N8nDevelopmentDiagnostics)) {$ready=$false}}
+        if(-not $ready) {exit 2}
         Write-Host 'CheckOnly concluido: sem restore, instalacoes, banco, containers, segredos ou certificados alterados.'
+        return
+    }
+    if($N8nOnly) {
+        if(-not (Initialize-N8nDevelopment)) {exit 2}
         return
     }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Execute o setup em terminal interativo, sem pipe/transcript de segredos.' }
@@ -33,6 +42,7 @@ try {
     Initialize-DevelopmentCertificate
     Invoke-SetupHelper 'migrate'
     Invoke-SetupHelper 'bootstrap'
+    if(-not (Initialize-N8nDevelopment)) {exit 2}
     Write-Host 'Preparacao concluida. Execute .\start.ps1. Dados de SLA/grupos e vinculos funcionais nao sao criados por SQL legado.' -ForegroundColor Green
 } catch {
     Write-Host ("ERRO: " + $_.Exception.Message) -ForegroundColor Red

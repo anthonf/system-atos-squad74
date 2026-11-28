@@ -26,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SupportAtos.Application\SupportAtos.Application.csproj" />
     <ProjectReference Include="..\..\src\SupportAtos.Domain\SupportAtos.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SupportAtos.Infrastructure\SupportAtos.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

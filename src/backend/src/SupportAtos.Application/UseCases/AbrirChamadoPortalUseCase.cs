@@ -10,9 +10,6 @@ namespace SupportAtos.Application.UseCases;
 public class AbrirChamadoPortalUseCase
 {
     private const int TamanhoMaximoMensagem = 5000;
-    private const int TamanhoMaximoUrlAnexo = 2048;
-    private const int TamanhoMaximoNomeAnexo = 255;
-    private const int TamanhoMaximoAnexoBytes = 50 * 1024 * 1024;
 
     private readonly IUserProvisioningService _provisioning;
     private readonly CriarChamadoUseCase _criarChamado;
@@ -55,7 +52,6 @@ public class AbrirChamadoPortalUseCase
         var mensagem = ValidacaoTexto.Obrigatorio(
             input.MensagemInicial ?? input.Descricao, "mensagemInicial", TamanhoMaximoMensagem);
         var descricao = ValidacaoTexto.Opcional(input.Descricao, "descricao", TamanhoMaximoMensagem) ?? mensagem;
-        var anexos = ValidarAnexos(input.Anexos);
 
         var contextoExterno = new PortalUserContext(
             0,
@@ -77,41 +73,10 @@ public class AbrirChamadoPortalUseCase
         var chamado = await _criarChamado.Handle(
             new CriarChamadoInput(produto, categoria, mensagem, titulo, descricao),
             contextoInterno,
-            anexos,
             cancellationToken);
 
         await _webhook.EnviarAsync(WebhookEvent.De(chamado, WebhookEvent.EventoCriado), cancellationToken);
 
         return chamado;
-    }
-
-    private static IReadOnlyList<AnexoInput>? ValidarAnexos(List<AnexoInput>? anexos)
-    {
-        if (anexos is null || anexos.Count == 0)
-        {
-            return null;
-        }
-
-        var validados = new List<AnexoInput>(anexos.Count);
-        foreach (var anexo in anexos)
-        {
-            var nome = ValidacaoTexto.Obrigatorio(anexo.NomeArquivo, "anexos.nomeArquivo", TamanhoMaximoNomeAnexo);
-            var url = ValidacaoTexto.Obrigatorio(anexo.Url, "anexos.url", TamanhoMaximoUrlAnexo);
-
-            if (anexo.TamanhoBytes < 0 || anexo.TamanhoBytes > TamanhoMaximoAnexoBytes)
-            {
-                throw new ValidationException(
-                    $"O campo 'anexos.tamanhoBytes' deve estar entre 0 e {TamanhoMaximoAnexoBytes}.");
-            }
-
-            validados.Add(new AnexoInput
-            {
-                NomeArquivo = nome,
-                Url = url,
-                TamanhoBytes = anexo.TamanhoBytes
-            });
-        }
-
-        return validados;
     }
 }

@@ -69,7 +69,7 @@ public class ChamadoDomainTests
     {
         var chamado = Chamado.Criar("SA-000000001", 1, 1, CriarSla(), "Portal", "Login", "Título");
 
-        chamado.AdicionarInteracao(1, TipoInteracao.Publica, "Não consigo acessar o sistema.", DateTime.UtcNow);
+        chamado.AdicionarInteracao(1, TipoInteracao.Publica, "Não consigo acessar o sistema.", DateTime.UtcNow, respostaPublicaEquipeSla: false);
 
         var interacao = Assert.Single(chamado.Interacoes);
         Assert.Equal(TipoInteracao.Publica, interacao.Tipo);

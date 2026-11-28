@@ -7,4 +7,24 @@
 # Porta local do PostgreSQL Docker; cada maquina pode usar um valor diferente.
 .supportatos.local.env
 
+# Autorizacao persistente e explicita para automacao ativa (workflows publicados/politica
+# habilitada) na inicializacao cotidiana. Nunca versionar; padrao seguro e ausente.
+.supportatos-automation-active.local
+
+# Anexos em armazenamento local em tempo de execução (nunca versionar arquivos de usuários).
+# Ancorado à raiz: não ignora pastas de código-fonte chamadas Storage/ (ex.
+# src/backend/src/SupportAtos.Infrastructure/Storage/ArmaisonamentoArquivosLocal.cs).
+/storage/
+
 .vs/
+
+# Arquivos temporários e artefatos locais (nunca versionar).
+/src/tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

@@ -1,21 +1,34 @@
 import { STATUS_OPTIONS, useApp, useMessageForm, type MessageFormValues, type TicketDetailProps } from './useApp';
 // Detalhe do chamado: conversa, notas internas, SLA, ciclo de vida e gestão (assumir / repassar).
-import { AutoAwesome, ChevronLeft, LockOutlined, Send } from '@mui/icons-material';
+import { AutoAwesome, ChevronLeft, Download, LockOutlined, Send } from '@mui/icons-material';
 import { Alert, Box, Button, MenuItem, Paper, Stack, Step, StepLabel, Stepper, Tab, Tabs, TextField, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatarBytes, type AnexoDto } from '../../attachments';
 import { STAGES } from '../../data';
 import { formatDateTime } from '../../dates';
 import { MONO } from '../../tokens';
 import type { StatusKey } from '../../types';
+import AttachmentPicker from '../AttachmentPicker';
+import Desatribuicoes from '../Desatribuicoes';
 import FormTextField from '../form/FormTextField';
 import { Eyebrow, SlaBar, StatusChip } from '../ui';
 
-interface MessageProps { autor: string; data: string; texto: string; tint?: boolean; note?: boolean }
+interface MessageProps {
+  autor: string;
+  data: string;
+  texto: string;
+  tint?: boolean;
+  note?: boolean;
+  anexos?: AnexoDto[];
+  onBaixar?: (anexo: AnexoDto) => void;
+}
 
-function Message({ autor, data, texto, tint, note }: MessageProps) {
+function Message({ autor, data, texto, tint, note, anexos = [], onBaixar }: MessageProps) {
   const { atos } = useTheme();
+  const { t } = useTranslation();
   return (
     <Paper variant="outlined" sx={{ p: 2, bgcolor: tint ? atos.surfaceAlt : 'background.paper', ...(note && { borderLeft: 3, borderLeftColor: 'text.disabled' }) }}>
       <Stack direction="row" justifyContent="space-between" mb={0.75}>
@@ -23,6 +36,16 @@ function Message({ autor, data, texto, tint, note }: MessageProps) {
         <Typography sx={{ fontFamily: MONO, fontSize: 11, color: 'text.disabled' }}>{formatDateTime(data)}</Typography>
       </Stack>
       <Typography sx={{ lineHeight: 1.55 }}>{texto}</Typography>
+      {anexos.length > 0 && (
+        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mt: 1.25 }}>
+          {anexos.map((anexo) => (
+            <Button key={anexo.id} size="small" variant="outlined" startIcon={<Download fontSize="small" />}
+              onClick={() => onBaixar?.(anexo)} sx={{ textTransform: 'none' }}>
+              {t('attachments.download', { name: anexo.nomeArquivo })} · {formatarBytes(anexo.tamanhoBytes)}
+            </Button>
+          ))}
+        </Stack>
+      )}
     </Paper>
   );
 }
@@ -33,19 +56,21 @@ interface MessageFormProps {
   placeholder: string;
   submitLabel: string;
   disabled?: boolean;
-  onSubmit: (text: string) => Promise<boolean>;
+  onSubmit: (text: string, arquivos: File[]) => Promise<void>;
+  allowAttachments?: boolean;
   startIcon?: React.ReactNode;
   buttonColor?: 'primary' | 'inherit';
   buttonSx?: SxProps<Theme>;
 }
 
-function MessageForm({ label, placeholder, submitLabel, disabled, onSubmit, startIcon, buttonColor = 'primary', buttonSx }: MessageFormProps) {
-  const { control, handleSubmit, submit, isSubmitting } = useMessageForm(onSubmit);
+function MessageForm({ label, placeholder, submitLabel, disabled, onSubmit, allowAttachments, startIcon, buttonColor = 'primary', buttonSx }: MessageFormProps) {
+  const { control, handleSubmit, setValue, arquivos, submit, isSubmitting } = useMessageForm(onSubmit);
   const bloqueado = Boolean(disabled || isSubmitting);
 
   return (
     <Stack component="form" spacing={1.25} onSubmit={handleSubmit(submit)} noValidate>
       <FormTextField<MessageFormValues> name="text" control={control} required multiline minRows={3} fullWidth label={label} placeholder={placeholder} disabled={bloqueado} />
+      {allowAttachments && <AttachmentPicker arquivos={arquivos} onArquivosChange={(novos) => setValue('arquivos', novos)} disabled={bloqueado} />}
       <Button type="submit" variant="contained" color={buttonColor} disabled={bloqueado} startIcon={startIcon} sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' }, ...buttonSx }}>{submitLabel}</Button>
     </Stack>
   );
@@ -54,14 +79,16 @@ function MessageForm({ label, placeholder, submitLabel, disabled, onSubmit, star
 export default function TicketDetail(props: TicketDetailProps) {
   const { ticket, user, onBack } = props;
   const {
-    atos, t, tab, setTab, busy, fechado, isTeam, isMine, podeGerenciar, podeAssumir, team,
-    activeStep, send, addNote, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
+    atos, t, tab, setTab, busy, fechado, isTeam, isMine, podeGerenciar, podeAssumir, agentes, team,
+    activeStep, send, addNote, baixar, anexosPendentes, reenviarAnexos, cancelarReenvio, setStatus, assumir, repassar, desatribuir, atribuirAutomaticamente,
   } = useApp(props);
 
   return (
     <Box sx={{ maxWidth: 1152 }}>
       <Button onClick={onBack} startIcon={<ChevronLeft />} sx={{ mb: 2, color: 'text.secondary', minHeight: 32, px: 0.5 }}>{t('common.back')}</Button>
 
+      {isTeam && <Desatribuicoes key={`${user.usuarioId}:${user.role}:${ticket.id}`} session={user} codigo={ticket.id}
+        podeSolicitar={user.role === 'agente' && isMine && !['resolvido', 'fechado'].includes(ticket.status)} />}
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems="flex-start" spacing={2} mb={0.5}>
         <Box>
           <Typography sx={{ fontFamily: MONO, fontSize: 12, color: 'text.disabled', mb: 0.5 }}>{ticket.id}</Typography>
@@ -88,10 +115,33 @@ export default function TicketDetail(props: TicketDetailProps) {
           {tab === 'conversa' ? (
             <Box role={isTeam ? 'tabpanel' : undefined} id="panel-conversa" aria-labelledby={isTeam ? 'tab-conversa' : undefined}>
               <Stack spacing={2} mb={2}>
-                {ticket.mensagens.map((m, i) => <Message key={i} {...m} tint={m.tipo === 'agente'} />)}
+                {ticket.mensagens.map((m, i) => <Message key={i} {...m} tint={m.tipo === 'agente'} onBaixar={baixar} />)}
               </Stack>
               <MessageForm label={t('detail.message')} placeholder={isTeam ? t('detail.replyTeamPlaceholder') : t('detail.replyClientPlaceholder')}
-                submitLabel={t('detail.send')} disabled={fechado || busy} startIcon={<Send fontSize="small" />} onSubmit={send} />
+                submitLabel={t('detail.send')} disabled={fechado || busy} allowAttachments={isTeam && !fechado}
+                startIcon={<Send fontSize="small" />} onSubmit={send} />
+              {anexosPendentes && (
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    onClick={reenviarAnexos}
+                    disabled={busy}
+                    startIcon={<Send fontSize="small" />}
+                  >
+                    {t('detail.toasts.replyPartial')}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="text"
+                    color="error"
+                    onClick={cancelarReenvio}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                </Stack>
+              )}
             </Box>
           ) : (
             <Box role="tabpanel" id="panel-notas" aria-labelledby="tab-notas">
@@ -101,10 +151,10 @@ export default function TicketDetail(props: TicketDetailProps) {
                     <LockOutlined sx={{ color: 'text.disabled' }} />
                     <Typography variant="body2" color="text.disabled">{t('detail.noNotes')}</Typography>
                   </Paper>
-                ) : ticket.notas.map((n, i) => <Message key={i} {...n} tint note />)}
+                ) : ticket.notas.map((n, i) => <Message key={i} {...n} tint note onBaixar={baixar} />)}
               </Stack>
               <MessageForm label={t('detail.note')} placeholder={t('detail.notePlaceholder')} submitLabel={t('detail.saveNote')}
-                disabled={fechado || busy} onSubmit={addNote} buttonColor="inherit"
+                disabled={fechado || busy} allowAttachments={!fechado} onSubmit={addNote} buttonColor="inherit"
                 buttonSx={{ bgcolor: 'text.primary', color: 'background.paper', '&:hover': { bgcolor: 'text.secondary' } }} />
             </Box>
           )}
@@ -116,10 +166,14 @@ export default function TicketDetail(props: TicketDetailProps) {
           {ticket.status === 'aguardando_cliente' && (
             <Paper variant="outlined" sx={{ p: 2, bgcolor: atos.purpleBg, borderColor: 'transparent' }}>
               <Typography variant="body2">
-                {t('detail.waiting', {
-                  since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
-                  until: ticket.prazoAutoEncerramento ? formatDateTime(ticket.prazoAutoEncerramento) : '—',
-                })}
+                {ticket.prazoAutoEncerramento
+                  ? t('detail.waiting', {
+                    since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
+                    until: formatDateTime(ticket.prazoAutoEncerramento),
+                  })
+                  : t('detail.waitingNoDeadline', {
+                    since: ticket.aguardandoDesde ? formatDateTime(ticket.aguardandoDesde) : '—',
+                  })}
               </Typography>
             </Paper>
           )}

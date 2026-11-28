@@ -4,6 +4,7 @@ using SupportAtos.Api.Authentication;
 using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Services;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Api.Controllers;
@@ -36,7 +37,10 @@ public class AutomacaoController : ControllerBase
         var chamados = await _chamadoRepository.ListarFilaAsync(
             new FilaChamadosQuery(status, categoria, produto, agenteId, grupoEmpresaId, semAgente),
             cancellationToken);
-        return Ok(chamados.Select(c => DtoMapper.ToDto(c)).ToList());
+        var evidencias = await _chamadoRepository.ObterEvidenciasSlaAsync(chamados.Select(c => c.Id).ToArray(), cancellationToken);
+        var agora = DateTime.UtcNow;
+        return Ok(chamados.Select(c => DtoMapper.ToDto(c,
+            apuracaoSla: CalculadorSla.Calcular(c, evidencias[c.Id], agora))).ToList());
     }
 
     [HttpGet("chamados/{codigoPublico}")]
@@ -65,6 +69,7 @@ public class AutomacaoController : ControllerBase
             .Select(i => DtoMapper.ToDto(i))
             .ToList();
 
-        return Ok(new ChamadoDetalheDto(DtoMapper.ToDto(chamado), interacoes));
+        return Ok(new ChamadoDetalheDto(DtoMapper.ToDto(chamado,
+            apuracaoSla: CalculadorSla.Calcular(chamado, DateTime.UtcNow)), interacoes));
     }
 }

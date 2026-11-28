@@ -3,6 +3,7 @@ using SupportAtos.Application.DTOs;
 using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Mappings;
 using SupportAtos.Application.Ports;
+using SupportAtos.Application.Security;
 using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.UseCases;
@@ -35,20 +36,15 @@ public class ResponderChamadoUseCase
         }
 
         var usuarioAtual = _currentUser.UsuarioAtual;
+        await using var atualizacao = await _chamadoRepository.BloquearAtualizacaoAsync(codigoPublico, cancellationToken);
         var chamado = await _chamadoRepository.GetByCodigoPublicoComHistoricoAsync(codigoPublico, cancellationToken)
             ?? throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
 
-        if (usuarioAtual.Papel == PapelUsuario.Cliente)
-        {
-            if (chamado.GrupoEmpresaId != usuarioAtual.GrupoEmpresaIdInterno!.Value)
-            {
-                throw new NotFoundException($"Chamado '{codigoPublico}' não encontrado.");
-            }
+        ChamadoAccessPolicy.GarantirAcesso(chamado, usuarioAtual, codigoPublico);
 
-            if (input.Tipo == TipoInteracao.NotaInterna)
-            {
-                throw new ForbiddenException("Clientes não podem criar notas internas.");
-            }
+        if (usuarioAtual.Papel == PapelUsuario.Cliente && input.Tipo == TipoInteracao.NotaInterna)
+        {
+            throw new ForbiddenException("Clientes não podem criar notas internas.");
         }
 
         if (chamado.Status == StatusChamado.Fechado)
@@ -57,15 +53,18 @@ public class ResponderChamadoUseCase
         }
 
         var agora = DateTime.UtcNow;
-        var interacao = chamado.AdicionarInteracao(usuarioAtual.UsuarioIdInterno, input.Tipo, input.Mensagem, agora);
+        var respostaEquipe = input.Tipo == TipoInteracao.Publica
+            && usuarioAtual.Papel is PapelUsuario.Agente or PapelUsuario.Supervisor or PapelUsuario.Admin;
+        var interacao = chamado.AdicionarInteracao(usuarioAtual.UsuarioIdInterno, input.Tipo, input.Mensagem, agora, respostaEquipe);
 
         // Primeira resposta da equipe tira o chamado do Aberto automaticamente.
         if (chamado.Status == StatusChamado.Aberto && usuarioAtual.Papel != PapelUsuario.Cliente)
         {
-            chamado.MudarStatus(StatusChamado.EmAndamento, agora);
+            chamado.MudarStatus(StatusChamado.EmAndamento, agora, usuarioAtual.UsuarioIdInterno);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await atualizacao.ConfirmarAsync(cancellationToken);
         await _webhook.EnviarAsync(WebhookEvent.De(chamado, WebhookEvent.EventoAtualizado), cancellationToken);
 
         return DtoMapper.ToDto(interacao, usuarioAtual.Nome, usuarioAtual.Papel);

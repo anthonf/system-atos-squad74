@@ -1,0 +1,39 @@
+# Somente recursos NOVOS; redes existentes referenciadas sem alterar os servicos de captura.
+name: supportatos-rf09-manual
+services:
+  api-bridge:
+    container_name: supportatos-rf09-hml-api-bridge
+    image: docker.n8n.io/n8nio/n8n:2.48.8
+    entrypoint: [node, /work/api-bridge.mjs]
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:17178:8080"]
+    volumes:
+      - ./api-bridge.mjs:/work/api-bridge.mjs:ro
+      - ${RF09_HML_SHARED:?Defina pasta privada compartilhada}/bridge.key:/hml/bridge.key:ro
+    networks: [capture, access]
+  runner:
+    profiles: [manual]
+    image: docker.n8n.io/n8nio/n8n:2.48.8
+    entrypoint: [node, /work/homologacao/manual-n8n.mjs]
+    restart: "no"
+    read_only: true
+    tmpfs: [/tmp:mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      RF09_ISOLATED: "1"
+      RF09_CONFIRM_503: ${RF09_CONFIRM_503:-0}
+    volumes:
+      - ..:/work:ro
+      - ${RF09_HML_SHARED:?Defina pasta privada compartilhada}/automation.json:/hml/automation.json:ro
+    networks: [capture]
+networks:
+  capture:
+    external: true
+    name: supportatos-rf09-hml_capture
+  access:
+    external: true
+    name: supportatos-rf09-hml_access
