@@ -20,6 +20,7 @@ import SlaAdmin from '../components/SlaAdmin';
 import Desatribuicoes from '../components/Desatribuicoes';
 import { DAYJS_LOCALE } from '../i18n';
 import type { Role } from '../types';
+import AccessibilityMenu from '../components/AccessibilityMenu';
 
 // Textos dos seletores de data (x-date-pickers) por idioma da interface.
 const PICKER_TEXT = {
@@ -58,6 +59,7 @@ export default function SupportPortal() {
     location,
     navigate,
     activationSuccess,
+    accessibility,
     themeMode,
     setThemeMode,
     theme,
@@ -83,6 +85,7 @@ export default function SupportPortal() {
     <ThemeProvider theme={theme}>
       <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={DAYJS_LOCALE[lang]} localeText={PICKER_TEXT[lang]}>
         <CssBaseline />
+        <AccessibilityMenu {...accessibility} />
         {location.pathname === '/ativar' ? (
           <Routes>
             <Route path="/ativar" element={<Activate />} />

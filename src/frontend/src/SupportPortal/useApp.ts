@@ -9,6 +9,7 @@ import { LANGS } from '../i18n';
 import { notifyApiError } from '../notify';
 import { ApiError } from '../http';
 import { buildTheme } from '../theme';
+import { useAccessibility } from '../accessibility';
 import type { Session, ThemeMode, Ticket } from '../types';
 
 export interface TicketDetailRouteProps {
@@ -32,7 +33,8 @@ export function useApp() {
     changeTheme(mode);
     try { localStorage.setItem('atos.theme', mode); } catch { /* Storage may be disabled. */ }
   };
-  const theme = useMemo(() => buildTheme(themeMode), [themeMode]);
+  const accessibility = useAccessibility();
+  const theme = useMemo(() => buildTheme(themeMode, accessibility.contrast, accessibility.size), [themeMode, accessibility.contrast, accessibility.size]);
 
   const { session, status: authStatus } = useSyncExternalStore(subscribeAuth, getAuthState);
   useEffect(() => { void restoreSession(); }, []);
@@ -119,6 +121,7 @@ export function useApp() {
     location,
     navigate,
     activationSuccess,
+    accessibility,
     themeMode,
     setThemeMode,
     theme,

@@ -1,6 +1,7 @@
 import type { Locale } from './pt';
 
 const es: Locale = {
+  accessibility: { menu: 'Accesibilidad', contrast: 'Alto contraste', increase: 'Aumentar fuente', decrease: 'Reducir fuente', reset: 'Restaurar valores', size: 'Tamaño de fuente: {{size}}%' },
   unassign: {"title": "Solicitudes de desasignación", "request": "Solicitar desasignación", "reason": "Justificación", "empty": "No hay solicitudes.", "Pendente": "Pendiente", "Aceita": "Aceptada", "Recusada": "Rechazada", "Cancelada": "Cancelada", "NaFila": "Sin otro agente elegible. Ticket en cola.", "accept": "Aceptar", "reject": "Rechazar", "audit": "Solicitante {{requester}} · {{date}}", "decision": "Decisión por {{decider}} · {{date}}"},
   specialties: { column: 'Especialidades', edit: 'Configurar', title: 'Especialidades de {{name}}', empty: 'No hay configuraciones de SLA.', save: 'Guardar', cancel: 'Cancelar', confirmTitle: 'Confirmar especialidades', confirmText: '¿Guardar {{count}} especialidades para este agente?', confirm: 'Confirmar', saving: 'Guardando...', success: 'Especialidades guardadas.' },
   grid: {
