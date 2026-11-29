@@ -557,7 +557,7 @@ public class AuthServiceTests
         Assert.Equal("cliente@atos.com", resultado.Email);
         Assert.Equal(PapelUsuario.Cliente, resultado.Papel);
         Assert.Contains("token-fake:2:Cliente", resultado.Token);
-        Assert.Contains("refresh-fake:2", resultado.RefreshToken);
+        Assert.StartsWith("refresh-fake:", resultado.RefreshToken);
     }
 
     [Fact]

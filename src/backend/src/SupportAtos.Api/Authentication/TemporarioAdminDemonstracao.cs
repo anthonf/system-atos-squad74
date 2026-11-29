@@ -31,6 +31,23 @@ public sealed class TemporarioAdminDemonstracao(IServiceScopeFactory scopes) : I
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // Categorias de SLA de demonstração: sem elas o modal "Novo chamado" fica sem opções.
+        var categoriasDemo = new[]
+        {
+            ("SAP Business One", "Integração ERP", Prioridade.Alta, 60, 480),
+            ("Portal do Cliente", "Acesso", Prioridade.Media, 120, 1440),
+            ("Atos Capital", "Financeiro", Prioridade.Baixa, 240, 2880),
+        };
+        foreach (var (produto, categoria, prioridade, resposta, resolucao) in categoriasDemo)
+        {
+            if (!await db.SlaCategorias.AnyAsync(
+                    s => s.Produto == produto && s.Categoria == categoria, cancellationToken))
+            {
+                db.SlaCategorias.Add(SlaCategoria.Criar(produto, categoria, prioridade, resposta, resolucao));
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
         await GarantirUsuarioAsync("Admin SupportAtos", "admin@gmail.com", null,
             PapelUsuario.Admin, "AdminSupport@2026", cancellationToken);
         await GarantirUsuarioAsync("Supervisor Suporte", "supervisor@atos.com", null,
