@@ -206,11 +206,11 @@ builder.Services.AddOptions<InatividadeClienteOptions>()
     .ValidateOnStart();
 builder.Services.AddInfrastructure(builder.Configuration);
 // Em testes de integração o host sobe antes das migrations da fábrica de testes;
-// o seeder de demonstração deve rodar somente nos ambientes implantados.
+// migrations e seeder de demonstração devem rodar somente nos ambientes implantados.
 if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase))
 {
+    builder.Services.AddHostedService<SupportAtos.Api.Database.AplicarMigrationsProducao>();
     builder.Services.AddHostedService<SupportAtos.Api.Authentication.TemporarioAdminDemonstracao>();
-    builder.Services.AddHostedService<SupportAtos.Api.Importacao.ImportacaoDadosLegados>();
 }
 builder.Services.AddOptions<AuthSettings>()
     .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))
