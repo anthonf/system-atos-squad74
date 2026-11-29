@@ -25,7 +25,7 @@ public class FuncionariosAtivacaoTests(TestWebAppFactory factory) : IClassFixtur
     [InlineData(PapelUsuario.Admin, HttpStatusCode.OK)]
     [InlineData(PapelUsuario.Supervisor, HttpStatusCode.Forbidden)]
     [InlineData(PapelUsuario.Agente, HttpStatusCode.Forbidden)]
-    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Unauthorized)]
+    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Forbidden)]
     public async Task ListagemFuncionariosRespeitaPapel(PapelUsuario papel, HttpStatusCode esperado)
     {
         using var client = Client();
@@ -131,7 +131,7 @@ public class FuncionariosAtivacaoTests(TestWebAppFactory factory) : IClassFixtur
     [Theory]
     [InlineData(PapelUsuario.Supervisor, HttpStatusCode.Forbidden)]
     [InlineData(PapelUsuario.Agente, HttpStatusCode.Forbidden)]
-    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Unauthorized)]
+    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Forbidden)]
     public async Task OutrosPapeisNaoCadastram(PapelUsuario papel, HttpStatusCode status)
     {
         using var client = Client();

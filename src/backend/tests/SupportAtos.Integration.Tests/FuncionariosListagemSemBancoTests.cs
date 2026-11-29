@@ -30,7 +30,7 @@ public class FuncionariosListagemSemBancoTests
 
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Unauthorized)]
+    [InlineData(PapelUsuario.Cliente, HttpStatusCode.Forbidden)]
     [InlineData(PapelUsuario.Agente, HttpStatusCode.Forbidden)]
     [InlineData(PapelUsuario.Supervisor, HttpStatusCode.Forbidden)]
     [InlineData(PapelUsuario.Admin, HttpStatusCode.OK)]
