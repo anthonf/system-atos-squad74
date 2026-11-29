@@ -205,7 +205,12 @@ builder.Services.AddOptions<InatividadeClienteOptions>()
     .Validate(p => p.Valida(), "InatividadeCliente exige PrazoMinutos entre 1 e 525600 e Acao=Fechar; escalonamento nao possui mecanismo implementado.")
     .ValidateOnStart();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddHostedService<SupportAtos.Api.Authentication.TemporarioAdminDemonstracao>();
+// Em testes de integração o host sobe antes das migrations da fábrica de testes;
+// o seeder de demonstração deve rodar somente nos ambientes implantados.
+if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddHostedService<SupportAtos.Api.Authentication.TemporarioAdminDemonstracao>();
+}
 builder.Services.AddOptions<AuthSettings>()
     .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))
     .Validate(a => a.RefreshTokenCookieSameSite is "Strict" or "Lax" or "None", "Auth:RefreshTokenCookieSameSite invalido.")

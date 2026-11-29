@@ -72,7 +72,8 @@ async function mockBackend(page: Page): Promise<void> {
     usuarioId: 1,
     nome: AGENT.nome,
     email: AGENT.email,
-    papel: 'Agente',
+    // A atribuição de chamados exige supervisor/admin (PolicyAtribuicao no backend).
+    papel: 'Supervisor',
     grupoEmpresaId: null,
   });
   const chamado = () => ({

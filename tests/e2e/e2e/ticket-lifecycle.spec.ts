@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { AGENT, openTicketFromQueue, TICKET_ID, TICKET_TITLE, loginAsAgent } from './helpers/app';
 
-test.describe('Ciclo de vida do chamado (agente)', () => {
+test.describe('Ciclo de vida do chamado (supervisor)', () => {
   test('abrir → atribuir → responder → fechar', async ({ page }) => {
     await loginAsAgent(page);
 
