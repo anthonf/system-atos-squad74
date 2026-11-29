@@ -6,7 +6,9 @@ using SupportAtos.Infrastructure.Persistence;
 
 namespace SupportAtos.Api.Authentication;
 
-// TEMPORÁRIO: provisiona contas de demonstração (Admin e Agente) se inexistentes.
+// TEMPORÁRIO: provisiona as quatro contas de demonstração (Admin, Supervisor, Agente e Cliente).
+// A credencial é reativada/redefinida se estiver bloqueada ou com outra senha:
+// estas contas existem apenas para bootstrap de demonstração.
 public sealed class TemporarioAdminDemonstracao(IServiceScopeFactory scopes) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -17,56 +19,74 @@ public sealed class TemporarioAdminDemonstracao(IServiceScopeFactory scopes) : I
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(74102, 0)", cancellationToken);
 
-        // 1. Garantir o Admin de demonstração, mesmo quando já existe outro Admin no banco.
-        //    A credencial é reativada/redefinida se estiver bloqueada ou com outra senha:
-        //    esta conta existe apenas para bootstrap de demonstração.
-        const string emailAdmin = "admin@gmail.com";
-        const string senhaAdmin = "AdminSupport@2026";
-        var admin = await db.Usuarios.Include(u => u.Credencial)
-            .FirstOrDefaultAsync(u => u.Email == emailAdmin, cancellationToken);
-        if (admin is null)
+        // O Cliente exige grupo de empresa; cria-se um grupo de demonstração se não houver.
+        const string nomeGrupo = "Empresa Demo";
+        var grupo = await db.GrupoEmpresas
+            .FirstOrDefaultAsync(g => g.Nome == nomeGrupo, cancellationToken);
+        if (grupo is null)
         {
-            admin = Usuario.Criar("Admin SupportAtos", emailAdmin, null, PapelUsuario.Admin);
-            db.Usuarios.Add(admin);
+            grupo = GrupoEmpresa.Criar(nomeGrupo);
+            grupo.DefinirTipo("matriz");
+            db.GrupoEmpresas.Add(grupo);
             await db.SaveChangesAsync(cancellationToken);
         }
-        else if (admin.Papel != PapelUsuario.Admin)
-        {
-            admin.AlterarPapel(PapelUsuario.Admin);
-        }
 
-        var hashAdmin = hashSenha.Hash(senhaAdmin);
-        if (admin.Credencial is null)
-        {
-            db.UsuarioCredenciais.Add(UsuarioCredencial.Criar(admin.Id, hashAdmin));
-        }
-        else if (!admin.Credencial.Ativo
-                 || admin.Credencial.EstaBloqueado()
-                 || !hashSenha.Verifica(senhaAdmin, admin.Credencial.SenhaHash))
-        {
-            admin.Credencial.AlterarSenha(hashAdmin);
-            admin.Credencial.Reativar();
-        }
+        await GarantirUsuarioAsync("Admin SupportAtos", "admin@gmail.com", null,
+            PapelUsuario.Admin, "AdminSupport@2026", cancellationToken);
+        await GarantirUsuarioAsync("Supervisor Suporte", "supervisor@atos.com", null,
+            PapelUsuario.Supervisor, "SupervisorSupport@2026", cancellationToken);
+        await GarantirUsuarioAsync("Agente Suporte", "agente@atos.com", null,
+            PapelUsuario.Agente, "AgenteSupport@2026", cancellationToken);
+        await GarantirUsuarioAsync("Cliente Demonstração", "cliente@empresademo.com", grupo.Id,
+            PapelUsuario.Cliente, "ClienteSupport@2026", cancellationToken);
 
         if (!await db.Set<AutenticacaoBootstrap>().AnyAsync(cancellationToken))
             db.Add(new AutenticacaoBootstrap());
         await db.SaveChangesAsync(cancellationToken);
 
-        // 2. Provisionar Usuário Normal (Agente) se inexistente
-        const string emailAgente = "agente@atos.com";
-        if (!await db.Usuarios.AnyAsync(u => u.Email == emailAgente, cancellationToken))
-        {
-            var agente = Usuario.Criar("Agente Suporte", emailAgente, null, PapelUsuario.Agente);
-            db.Usuarios.Add(agente);
-            await db.SaveChangesAsync(cancellationToken);
-            var hashAgente = hashSenha.Hash("AgenteSupport@2026");
-            db.UsuarioCredenciais.Add(UsuarioCredencial.Criar(agente.Id, hashAgente));
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
         await transaction.CommitAsync(cancellationToken);
+
+        async Task GarantirUsuarioAsync(
+            string nome,
+            string email,
+            int? grupoEmpresaId,
+            PapelUsuario papel,
+            string senha,
+            CancellationToken ct)
+        {
+            var usuario = await db.Usuarios.Include(u => u.Credencial)
+                .FirstOrDefaultAsync(u => u.Email == email, ct);
+            if (usuario is null)
+            {
+                usuario = Usuario.Criar(nome, email, grupoEmpresaId, papel);
+                db.Usuarios.Add(usuario);
+                await db.SaveChangesAsync(ct);
+            }
+            else
+            {
+                // Ajusta grupo antes do papel: Cliente exige grupo de empresa.
+                if (grupoEmpresaId.HasValue && usuario.GrupoEmpresaId != grupoEmpresaId)
+                    usuario.AlterarGrupoEmpresa(grupoEmpresaId);
+                if (usuario.Papel != papel)
+                    usuario.AlterarPapel(papel);
+            }
+
+            var hash = hashSenha.Hash(senha);
+            if (usuario.Credencial is null)
+            {
+                db.UsuarioCredenciais.Add(UsuarioCredencial.Criar(usuario.Id, hash));
+            }
+            else if (!usuario.Credencial.Ativo
+                     || usuario.Credencial.EstaBloqueado()
+                     || !hashSenha.Verifica(senha, usuario.Credencial.SenhaHash))
+            {
+                usuario.Credencial.AlterarSenha(hash);
+                usuario.Credencial.Reativar();
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
-
