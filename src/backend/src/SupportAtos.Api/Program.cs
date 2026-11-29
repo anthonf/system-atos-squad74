@@ -210,6 +210,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddHostedService<SupportAtos.Api.Authentication.TemporarioAdminDemonstracao>();
+    builder.Services.AddHostedService<SupportAtos.Api.Importacao.ImportacaoDadosLegados>();
 }
 builder.Services.AddOptions<AuthSettings>()
     .Bind(builder.Configuration.GetSection(AuthSettings.SectionName))
