@@ -378,6 +378,19 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
         await context.Response.WriteAsync(result);
     }
 }).AllowAnonymous();
+
+// Diagnóstico: permite conferir quais migrations EF Core estão aplicadas no banco ativo.
+app.MapGet("/api/health/migrations", async (IServiceProvider services) =>
+{
+    using var scope = services.CreateScope();
+    var db = scope.ServiceProvider
+        .GetRequiredService<SupportAtos.Infrastructure.Persistence.SupportAtosDbContext>();
+    var aplicadas = await db.Database
+        .SqlQueryRaw<string>("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"")
+        .ToListAsync();
+    return Results.Ok(aplicadas);
+}).RequireAuthorization(AuthenticationSetup.PolicyEquipeAdmin);
+
 app.MapControllers();
 
 app.Run();
