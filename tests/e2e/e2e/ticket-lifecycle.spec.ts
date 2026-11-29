@@ -9,7 +9,8 @@ test.describe('Ciclo de vida do chamado (agente)', () => {
     await openTicketFromQueue(page, TICKET_ID);
 
     await expect(page.getByText(TICKET_ID, { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: TICKET_TITLE })).toBeVisible();
+    // O título do chamado é exibido como parágrafo; o h1 traz "produto · categoria".
+    await expect(page.getByText(TICKET_TITLE, { exact: true })).toBeVisible();
 
     const statusChip = page.locator('#main-content .MuiChip-root');
     await expect(statusChip).toHaveText('Aberto');

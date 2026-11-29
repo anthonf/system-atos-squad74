@@ -30,12 +30,14 @@ public class BootstrapAdminTests
         await seeder.StartAsync(default);
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SupportAtosDbContext>();
-        var admin = await db.Usuarios.Include(u => u.Credencial).SingleAsync();
+        // O seeder de demonstração provisiona Admin e Agente; selecionar por e-mail.
+        var admin = await db.Usuarios.Include(u => u.Credencial)
+            .SingleAsync(u => u.Email == "admin@gmail.com");
         Assert.Equal("Admin SupportAtos", admin.Nome);
-        Assert.Equal("admin@gmail.com", admin.Email);
         Assert.Equal(PapelUsuario.Admin, admin.Papel);
         Assert.True(admin.Credencial!.Ativo);
         Assert.True(new Argon2idHashSenha().Verifica("AdminSupport@2026", admin.Credencial.SenhaHash));
+        Assert.True(await db.Usuarios.AnyAsync(u => u.Email == "agente@atos.com"));
         Assert.Equal(1, await db.Set<AutenticacaoBootstrap>().CountAsync());
         await Assert.ThrowsAsync<ConflictException>(() => scope.ServiceProvider.GetRequiredService<FuncionarioAutenticacaoService>()
             .BootstrapAsync(new("Outro", "outro@example.com", "Uma senha suficientemente longa")));
@@ -53,9 +55,10 @@ public class BootstrapAdminTests
         }
         await new TemporarioAdminDemonstracao(provider.GetRequiredService<IServiceScopeFactory>()).StartAsync(default);
         using var check = provider.CreateScope();
-        var existing = await check.ServiceProvider.GetRequiredService<SupportAtosDbContext>().Usuarios.SingleAsync();
-        Assert.Equal("existente@example.com", existing.Email);
+        var dbCheck = check.ServiceProvider.GetRequiredService<SupportAtosDbContext>();
+        var existing = await dbCheck.Usuarios.SingleAsync(u => u.Email == "existente@example.com");
         Assert.Null(existing.Credencial);
+        Assert.True(await dbCheck.Usuarios.AnyAsync(u => u.Email == "agente@atos.com"));
     }
     private sealed class AmbienteTeste(string nome) : IHostEnvironment
     {

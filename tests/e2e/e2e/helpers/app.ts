@@ -42,30 +42,141 @@ async function hideNetlifyBadge(page: Page): Promise<void> {
   });
 }
 
+type StatusMock = 'Aberto' | 'EmAndamento' | 'AguardandoCliente' | 'Resolvido' | 'Fechado';
+
+interface InteracaoMock {
+  id: number;
+  usuarioId: number;
+  tipo: 'Publica' | 'NotaInterna';
+  mensagem: string;
+  criadoEm: string;
+  usuarioNome: string;
+  papelUsuario: 'Agente';
+  anexos: [];
+}
+
+/** Sobe um backend sintético completo: o token falso do E2E não é aceito pela API real. */
+async function mockBackend(page: Page): Promise<void> {
+  const state: {
+    autenticado: boolean;
+    status: StatusMock;
+    agenteId: number | null;
+    interacoes: InteracaoMock[];
+  } = { autenticado: false, status: 'Aberto', agenteId: null, interacoes: [] };
+
+  const agora = () => new Date().toISOString();
+  const prazo = () => new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+  const authResult = () => ({
+    token: 'e2e-synthetic-token',
+    expiraEm: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    usuarioId: 1,
+    nome: AGENT.nome,
+    email: AGENT.email,
+    papel: 'Agente',
+    grupoEmpresaId: null,
+  });
+  const chamado = () => ({
+    id: 213,
+    codigoPublico: TICKET_ID,
+    usuarioId: 42,
+    grupoEmpresaId: 1,
+    agenteId: state.agenteId,
+    produto: 'Atos Capital',
+    categoria: 'Sistema',
+    titulo: TICKET_TITLE,
+    descricao: 'Erro ao fechar a visita no Joe SFA B1.',
+    status: state.status,
+    prioridade: 'Media',
+    slaPrazo: prazo(),
+    slaPrazoResposta: prazo(),
+    criadoEm: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    atualizadoEm: agora(),
+    usuarioNome: 'Cliente Portal',
+    grupoEmpresaNome: 'Atos Capital',
+    agenteNome: state.agenteId === 1 ? AGENT.nome : null,
+  });
+
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const method = request.method();
+    const json = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const vazio = () => route.fulfill({ status: 204 });
+
+    // Antes do login o refresh deve falhar para que a tela inicial vá para /login.
+    if (pathname === '/api/auth/refresh' && method === 'POST') {
+      return state.autenticado ? json(200, authResult()) : json(401, { mensagem: 'Token de renovação não fornecido.' });
+    }
+    if (pathname === '/api/auth/login' && method === 'POST') {
+      state.autenticado = true;
+      state.status = 'Aberto';
+      state.agenteId = null;
+      state.interacoes = [];
+      return json(200, authResult());
+    }
+    if (pathname === '/api/auth/logout') return vazio();
+    if (pathname === '/api/auth/ativar') return vazio();
+
+    if (pathname === '/api/chamados' && method === 'GET') return json(200, [chamado()]);
+
+    const detalhe = pathname.match(/^\/api\/chamados\/([^/]+)(?:\/(interacoes|atribuir|status|anexos))?$/);
+    if (detalhe) {
+      const codigo = decodeURIComponent(detalhe[1]);
+      const acao = detalhe[2];
+      if (codigo !== TICKET_ID) return json(404, { detail: 'Chamado não encontrado.' });
+      if (!acao && method === 'GET') return json(200, { chamado: chamado(), interacoes: state.interacoes });
+      if (acao === 'atribuir' && method === 'PATCH') {
+        state.agenteId = 1;
+        state.status = 'EmAndamento';
+        return json(200, chamado());
+      }
+      if (acao === 'interacoes' && method === 'POST') {
+        const body = JSON.parse(request.postData() || '{}') as { mensagem?: string; tipo?: InteracaoMock['tipo'] };
+        const interacao: InteracaoMock = {
+          id: state.interacoes.length + 1,
+          usuarioId: 1,
+          tipo: body.tipo ?? 'Publica',
+          mensagem: body.mensagem ?? '',
+          criadoEm: agora(),
+          usuarioNome: AGENT.nome,
+          papelUsuario: 'Agente',
+          anexos: [],
+        };
+        state.interacoes.push(interacao);
+        state.status = 'AguardandoCliente';
+        return json(201, interacao);
+      }
+      if (acao === 'status' && method === 'PATCH') {
+        const body = JSON.parse(request.postData() || '{}') as { novoStatus?: StatusMock };
+        state.status = body.novoStatus ?? 'Fechado';
+        return json(200, chamado());
+      }
+      if (acao === 'anexos' && method === 'GET') return json(200, []);
+    }
+
+    if (pathname === '/api/usuarios/agentes') {
+      return json(200, [{ id: 1, nome: AGENT.nome, papel: 'Agente' }]);
+    }
+    if (pathname === '/api/sla-categorias') return json(200, []);
+    if (pathname === '/api/notificacoes/sla/nao-lidas/contagem') return json(200, { naoLidas: 0 });
+    if (pathname.startsWith('/api/notificacoes/sla')) {
+      return json(200, { itens: [], pagina: 1, tamanho: 20, total: 0, naoLidas: 0 });
+    }
+    if (pathname.startsWith('/api/notificacoes')) return json(200, []);
+    if (pathname.startsWith('/api/desatribuicoes')) return json(200, []);
+    if (pathname.startsWith('/api/agentes/')) return json(200, []);
+
+    return method === 'GET' ? json(200, []) : vazio();
+  });
+}
+
 /**
- * Abre a aplicação, simula a resposta de autenticação
- * e confirma que a fila de atendimento foi carregada.
+ * Abre a aplicação, simula o backend e confirma que a fila de atendimento foi carregada.
  */
 export async function loginAsAgent(page: Page): Promise<void> {
   await hideNetlifyBadge(page);
-
-  // Intercepta somente a autenticação durante o teste E2E.
-  // Nenhuma alteração é feita na autenticação de produção.
-  await page.route('**/api/auth/login', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        token: 'e2e-synthetic-token',
-        expiraEm: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-        usuarioId: 1,
-        nome: AGENT.nome,
-        email: AGENT.email,
-        papel: 'Agente',
-        grupoEmpresaId: null,
-      }),
-    });
-  });
+  await mockBackend(page);
 
   await page.goto('/');
 
