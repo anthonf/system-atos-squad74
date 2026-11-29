@@ -560,11 +560,12 @@ public class SupportAtosApiTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
-    public async Task Equipe_ComTokenAgente_DeveRetornar200()
+    public async Task Equipe_ComTokenSupervisor_DeveRetornar200()
     {
+        // GET /api/usuarios exige PolicyAtribuicao (supervisor/admin), não qualquer agente.
         var token = TestTokenFactory.CriarToken(
-            NovoId("agente-equipe"), $"agente-{Guid.NewGuid():N}@atos.com", "Agente Equipe",
-            NovoId("grupo-agente-equipe"), "Grupo Agente", "agente");
+            NovoId("supervisor-equipe"), $"supervisor-{Guid.NewGuid():N}@atos.com", "Supervisor Equipe",
+            NovoId("grupo-supervisor-equipe"), "Grupo Supervisor", "Supervisor");
 
         using var resposta = await _cliente.SendAsync(Requisicao(
             HttpMethod.Get,

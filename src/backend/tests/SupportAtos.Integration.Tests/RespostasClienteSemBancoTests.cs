@@ -22,6 +22,12 @@ public class RespostasClienteSemBancoTests
 {
     public class Repository : DispatchProxy
     {
+        private sealed class AtualizacaoFake : IAtualizacaoChamado
+        {
+            public Task ConfirmarAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+
         public FilaChamadosQuery? UltimoFiltro;
         public Chamado Chamado = Chamado.Criar("SA-1", 1, 1,
             SlaCategoria.Criar("Portal", "Login", Prioridade.Alta, 1, 4),
@@ -36,6 +42,7 @@ public class RespostasClienteSemBancoTests
             }
             return method.Name switch
             {
+                "BloquearAtualizacaoAsync" => Task.FromResult<IAtualizacaoChamado>(new AtualizacaoFake()),
                 "ObterEvidenciasSlaAsync" => Task.FromResult<IReadOnlyDictionary<int, EvidenciasSla>>(
                     new Dictionary<int, EvidenciasSla> { [Chamado.Id] = EvidenciasSla.DeChamado(Chamado) }),
                 "GetByCodigoPublicoComHistoricoAsync" or "GetByCodigoPublicoAsync" => Task.FromResult<Chamado?>(Chamado),
