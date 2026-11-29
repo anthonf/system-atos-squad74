@@ -7,12 +7,11 @@ using SupportAtos.Application.Exceptions;
 using SupportAtos.Application.Options;
 using SupportAtos.Application.Ports;
 using SupportAtos.Domain.Entities;
-using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Application.Services;
 
 /// <summary>
-/// Serviço de autenticação própria de funcionários internos (e-mail + senha).
+/// Serviço de autenticação própria (e-mail + senha) para equipe e clientes.
 /// </summary>
 public class AuthService : IAuthService
 {
@@ -92,11 +91,8 @@ public class AuthService : IAuthService
             throw new ValidationException("E-mail ou senha inválidos.");
         }
 
-        // Verifica se é funcionário interno (Admin, Supervisor ou Agente).
-        if (usuario.Papel is not (PapelUsuario.Admin or PapelUsuario.Supervisor or PapelUsuario.Agente))
-        {
-            throw new ValidationException("E-mail ou senha inválidos.");
-        }
+        // Todos os papéis (inclusive Cliente) podem autenticar por e-mail/senha.
+        // O que cada papel pode fazer é decidido pelas policies de autorização.
 
         // Limpa falhas após login bem-sucedido.
         credencial.LimparFalhas();
@@ -183,10 +179,7 @@ public class AuthService : IAuthService
                 throw new ValidationException("Token de renovação inválido: conta bloqueada.");
             }
 
-            if (usuario.Papel is not (PapelUsuario.Admin or PapelUsuario.Supervisor or PapelUsuario.Agente))
-            {
-                throw new ValidationException("Token de renovação inválido: papel não autorizado.");
-            }
+            // Todos os papéis (inclusive Cliente) podem renovar a sessão.
 
             // Rotação: revoga a sessão atual e cria uma nova com novo refresh token.
             var novoRefreshToken = _refreshTokenGerador.GerarToken();

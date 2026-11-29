@@ -81,7 +81,10 @@ export function useNewTicketModal({ user, onCreate }: NewTicketModalProps) {
 
   const onSubmit = async (data: NewTicketForm) => {
     try {
-      const criado = await criarChamado({ titulo: data.titulo, produto: data.produto, categoria: data.categoria, descricao: data.descricao });
+      const criado = await criarChamado(
+        { titulo: data.titulo, produto: data.produto, categoria: data.categoria, descricao: data.descricao },
+        user.role === 'cliente',
+      );
       if (data.anexos.length > 0) {
         try {
           await enviarAnexos(criado.codigoPublico, data.anexos);

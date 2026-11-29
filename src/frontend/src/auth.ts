@@ -10,7 +10,7 @@ export interface AuthResult {
   usuarioId: number;
   nome: string;
   email: string;
-  papel: 'Admin' | 'Supervisor' | 'Agente';
+  papel: 'Admin' | 'Supervisor' | 'Agente' | 'Cliente';
   grupoEmpresaId: number | null;
 }
 type AuthState = { status: 'restoring' | 'authenticated' | 'anonymous'; session: Session | null };
@@ -51,7 +51,7 @@ export function expireSession(expectedEpoch = epoch) {
 }
 function accept(result: AuthResult, expectedEpoch: number): Session {
   if (expectedEpoch !== epoch) throw unauthorized();
-  const roles = { Admin: 'admin', Supervisor: 'supervisor', Agente: 'agente' } as const;
+  const roles = { Admin: 'admin', Supervisor: 'supervisor', Agente: 'agente', Cliente: 'cliente' } as const;
   const expiry = Date.parse(result?.expiraEm);
   if (!result || typeof result.token !== 'string' || !result.token || !Object.prototype.hasOwnProperty.call(roles, result.papel)
     || !Number.isFinite(expiry) || expiry <= Date.now() || !Number.isInteger(result.usuarioId) || result.usuarioId <= 0

@@ -74,6 +74,21 @@ public class ChamadosController : ControllerBase
         return CreatedAtAction(nameof(ConsultarChamado), new { codigoPublico = chamado.CodigoPublico }, chamado);
     }
 
+    // Cliente autenticado abre chamado com a própria identidade e grupo de empresa.
+    [HttpPost("cliente")]
+    [Authorize(Policy = AuthenticationSetup.PolicyCliente)]
+    [ProducesResponseType(typeof(ChamadoDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CriarChamadoCliente(
+        [FromBody] CriarChamadoInput input,
+        CancellationToken cancellationToken)
+    {
+        var chamado = await _criarChamadoUseCase.Handle(input, cancellationToken);
+        return CreatedAtAction(nameof(ConsultarChamado), new { codigoPublico = chamado.CodigoPublico }, chamado);
+    }
+
     [HttpGet]
     [Authorize(Policy = AuthenticationSetup.PolicyPortalOuEquipe)]
     [ProducesResponseType(typeof(IReadOnlyList<ChamadoDto>), StatusCodes.Status200OK)]

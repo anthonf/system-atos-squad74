@@ -101,6 +101,15 @@ describe('cliente da API', () => {
     }));
   });
 
+  it('abre chamado do cliente pelo endpoint do próprio cliente', async () => {
+    vi.mocked(send).mockResolvedValue(json({ ...dto }, 201));
+    await criarChamado({ titulo: 'Pedido atrasado', produto: 'SAP Business One', categoria: 'Integração ERP', descricao: '  Não sincronizou.  ' }, true);
+    expect(send).toHaveBeenCalledWith('/api/chamados/cliente', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ titulo: 'Pedido atrasado', produto: 'SAP Business One', categoria: 'Integração ERP', mensagemInicial: 'Não sincronizou.' }),
+    }));
+  });
+
   it('envia filtros da fila como query string', async () => {
     vi.mocked(send).mockResolvedValue(json([]));
     await listarChamados({ status: 'Aberto', agenteId: 2 });

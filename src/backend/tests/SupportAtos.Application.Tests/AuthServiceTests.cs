@@ -534,7 +534,7 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task Refresh_Cliente_DeveLancarValidationException()
+    public async Task Login_Cliente_DeveRetornarTokenERefreshToken()
     {
         var usuario = Usuario.Criar("Cliente", "cliente@atos.com", 1, PapelUsuario.Cliente);
         usuario.SetIdForTest(2);
@@ -549,10 +549,15 @@ public class AuthServiceTests
 
         var service = new AuthService(repo, repo, hash, refreshToken, uow, token, settings);
 
-        var ex = await Assert.ThrowsAsync<ValidationException>(() =>
-            service.LoginAsync(new LoginInput("cliente@atos.com", "senha123"), "127.0.0.1", null));
+        var resultado = await service.LoginAsync(new LoginInput("cliente@atos.com", "senha123"), "127.0.0.1", null);
 
-        Assert.Contains("inválidos", ex.Message);
+        Assert.NotNull(resultado.Token);
+        Assert.NotNull(resultado.RefreshToken);
+        Assert.Equal(2, resultado.UsuarioId);
+        Assert.Equal("cliente@atos.com", resultado.Email);
+        Assert.Equal(PapelUsuario.Cliente, resultado.Papel);
+        Assert.Contains("token-fake:2:Cliente", resultado.Token);
+        Assert.Contains("refresh-fake:2", resultado.RefreshToken);
     }
 
     [Fact]

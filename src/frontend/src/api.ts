@@ -273,9 +273,9 @@ export const listarAgentes = () => request<AgenteDto[]>('/api/usuarios/agentes')
 /** Opções reais de produto/categoria (tabela sla_categoria). */
 export const listarSlaCategorias = () => request<SlaCategoriaDto[]>('/api/sla-categorias');
 
-/** Abre um chamado com a identidade da equipe autenticada (POST /api/chamados/interno). */
-export const criarChamado = ({ titulo, produto, categoria, descricao }: NovoChamadoInput) =>
-  request<ChamadoDto>('/api/chamados/interno', {
+/** Abre chamado: Cliente usa /api/chamados/cliente; equipe usa /api/chamados/interno. */
+export const criarChamado = ({ titulo, produto, categoria, descricao }: NovoChamadoInput, cliente = false) =>
+  request<ChamadoDto>(cliente ? '/api/chamados/cliente' : '/api/chamados/interno', {
     method: 'POST',
     body: { titulo: titulo.trim(), produto, categoria, mensagemInicial: descricao.trim() },
   });

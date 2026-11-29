@@ -8,7 +8,6 @@ using SupportAtos.Application.Options;
 using SupportAtos.Application.Abstractions;
 using SupportAtos.Application.Ports;
 using SupportAtos.Domain.Entities;
-using SupportAtos.Domain.Enums;
 
 namespace SupportAtos.Api.Authentication;
 
@@ -27,6 +26,7 @@ public static class AuthenticationSetup
     public const string PolicyAtribuicao = "Atribuicao";
     public const string PolicyJwt = "Jwt";
     public const string PolicyPortalOuEquipe = "PortalOuEquipe";
+    public const string PolicyCliente = "Cliente";
 
     public static IServiceCollection AddSsoAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -162,11 +162,8 @@ public static class AuthenticationSetup
                             return;
                         }
 
-                        if (usuario.Papel is not (PapelUsuario.Admin or PapelUsuario.Supervisor or PapelUsuario.Agente))
-                        {
-                            context.Fail(new SecurityTokenValidationException("Token interno inválido: papel não autorizado."));
-                            return;
-                        }
+                        // Todos os papéis (inclusive Cliente) podem ter token interno;
+                        // as policies de autorização limitam o acesso de cada papel.
 
                         // Dados de autorização devem vir do banco, não do JWT antigo.
                         // Isso garante que rebaixamento de papel ou alteração de grupo

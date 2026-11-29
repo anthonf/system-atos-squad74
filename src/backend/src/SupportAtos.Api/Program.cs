@@ -272,6 +272,12 @@ builder.Services.AddAuthorization(options =>
                 || context.User.IsInRole(nameof(PapelUsuario.Supervisor))
                 || context.User.IsInRole(nameof(PapelUsuario.Agente))));
 
+    // Abertura de chamado pelo Cliente autenticado (JWT), com identidade do próprio grupo.
+    options.AddPolicy(AuthenticationSetup.PolicyCliente, policy =>
+        policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .RequireRole(nameof(PapelUsuario.Cliente)));
+
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
