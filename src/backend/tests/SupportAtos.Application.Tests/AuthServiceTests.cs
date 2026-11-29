@@ -538,7 +538,7 @@ public class AuthServiceTests
     {
         var usuario = Usuario.Criar("Cliente", "cliente@atos.com", 1, PapelUsuario.Cliente);
         usuario.SetIdForTest(2);
-        var credencial = UsuarioCredencial.Criar(2, "hash:senha");
+        var credencial = UsuarioCredencial.Criar(2, "hash:senha123");
         usuario.SetForTest("Credencial", credencial);
         var repo = new FakeUsuarioRepositoryComCredencial(usuario);
         var uow = new FakeUnitOfWork();
